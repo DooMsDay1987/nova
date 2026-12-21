@@ -278,7 +278,10 @@ class Updater:
             rel = "/".join(teile[1:])
             if info.file_size > 100 * 1024 * 1024:
                 continue
-            dateien[rel] = z.read(info)
+            inhalt = z.read(info)
+            if rel.lower().endswith((".bat", ".cmd")) and b"\r\n" not in inhalt:
+                inhalt = inhalt.replace(b"\n", b"\r\n")   # cmd.exe braucht Windows-Zeilenenden
+            dateien[rel] = inhalt
         if not dateien:
             raise UpdateFehler("Das ZIP von GitHub ist leer.")
         return dateien
