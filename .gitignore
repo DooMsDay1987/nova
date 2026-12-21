@@ -24,6 +24,7 @@ config.json
 config.json.bak
 devices.json
 geraete.json
+szenen.json
 snapshot.json
 verbrauch.json
 stimme.json

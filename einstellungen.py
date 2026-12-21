@@ -260,6 +260,8 @@ class Ollama:
             raise ValueError("Ungültiger Modellname – Beispiel: qwen3:14b")
         if name in self.pulls and not self.pulls[name].get("fertig"):
             return
+        self.abbruch = getattr(self, "abbruch", set())
+        self.abbruch.discard(name)
         st = self.pulls[name] = {"name": name, "prozent": 0, "status": "Startet …", "fehler": "", "fertig": False}
         await melden(st)
         teile, letzte = {}, 0.0
@@ -269,6 +271,8 @@ class Ollama:
                     async for zeile in r.aiter_lines():
                         if not zeile.strip():
                             continue
+                        if name in self.abbruch:
+                            raise RuntimeError("Abgebrochen")
                         d = json.loads(zeile)
                         if d.get("error"):
                             raise RuntimeError(d["error"])
@@ -292,6 +296,14 @@ class Ollama:
                 text = f"Das Modell „{name}“ gibt es bei Ollama nicht – Schreibweise prüfen."
             st.update(fehler=text[:200], fertig=True, status="Fehler")
         await melden(st)
+
+    def abbrechen(self, name):
+        """Bricht einen laufenden Download ab (der Rest wird beim nächsten Versuch fortgesetzt)."""
+        if name in self.pulls and not self.pulls[name].get("fertig"):
+            self.abbruch = getattr(self, "abbruch", set())
+            self.abbruch.add(name)
+            return True
+        return False
 
 
 # ------------------------------------------------------------------ Grafikkarte

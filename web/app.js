@@ -1030,7 +1030,12 @@
 
   // ------------------------------------------------------------ Hilfen
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const send = (obj) => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
+  const send = (obj) => {
+    if (!ws || ws.readyState !== 1) return false;
+    if (obj && obj.type === "datei_speichern" && (obj.export || obj.zip)) dlStart(obj);   // erscheint unter „Aufgaben“
+    ws.send(JSON.stringify(obj));
+    return true;
+  };
   const scrollDown = () => { const t = $("thread"); t.scrollTop = t.scrollHeight; };
   // Pfeil über dem Eingabefeld: erscheint, sobald man im Chat nach oben gescrollt hat
   (() => {
@@ -1069,6 +1074,7 @@
   // ------------------------------------------------------------ Ansichten
   const IPLUG_GESPERRT = true;   // Interaktive Plugins vorerst gesperrt (Plus-Kachel zeigt ein Schloss)
   function showView(v) {
+    if (typeof palZu === "function" && $("pal")) palZu(false);
     if (v === "iplugins" && IPLUG_GESPERRT) return;
     if (v !== "artefakt" && view === "artefakt" && $("avFrame")) { $("avFrame").src = "about:blank"; avName = null; document.title = $("brandName").textContent || "Nova"; }
     view = v;
@@ -1086,6 +1092,7 @@
     send({ type: "live", an: v === "home" });
     if (v === "home") {
       send({ type: "home" }); send({ type: "tarif" }); send({ type: "klima" }); send({ type: "anker" }); send({ type: "layout" }); if (homeTab === "historie") ladeHist();
+      if (homeTab === "szenen") send({ type: "szenen" });
       send({ type: "wetter_kachel" }); send({ type: "hinweise" });
       requestAnimationFrame(() => rasterZeichnen());
       homeTimer = setInterval(() => {
@@ -2555,7 +2562,7 @@
     if (!t) { t = el("div", "toast"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
     t.textContent = text; t.classList.add("an");
     if (aktion) { const b = el("button", "tbtn", aktion); b.type = "button"; b.addEventListener("click", () => { onAktion(); t.classList.remove("an"); }); t.appendChild(b); }
-    clearTimeout(t._z); t._z = setTimeout(() => t.classList.remove("an"), aktion ? 6000 : 1800);
+    clearTimeout(t._z); t._z = setTimeout(() => t.classList.remove("an"), aktion ? 6000 : Math.min(8000, Math.max(1800, text.length * 45)));
   }
 
   // Hinweise, die Nova von selbst meldet (Festplatte voll, ungewöhnlicher Verbrauch, Gerät offline)
@@ -3991,6 +3998,7 @@
   }
   $("avFrame").addEventListener("load", () => { avScrollRetten(); setTimeout(avScrollRetten, 400); });
   function artefaktOeffnen(name) {
+    avKomfortZurueck();
     const d = lib.entwuerfe.find((x) => x.name === name);
     avName = name;
     if (d) d.geoeffnet = new Date().toISOString();
@@ -4055,6 +4063,7 @@
   }
 
   function avSchliessen() {
+    avKomfortZurueck();
     $("avFrame").src = "about:blank";
     document.title = "Nova";
     avName = null;
@@ -4216,32 +4225,12 @@
       avSymbole(m);
     });
   });
-  // Sprechblase: Änderungswunsch – Nova setzt ihn im Chat des Artefakts um
+  // Sprechblase: Änderungswunsch fürs ganze Artefakt – Nova setzt ihn im Chat um (oder: nur eine Stelle ändern)
   $("avAendern").addEventListener("click", (e) => {
     e.stopPropagation();
-    if (document.querySelector(".av-wunsch")) { document.querySelector(".av-wunsch").remove(); $("avAendern").setAttribute("aria-expanded", "false"); return; }
-    const box = el("div", "cmenu rbox av-wunsch"); box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Änderung wünschen");
-    const ta = el("textarea"); ta.rows = 3; ta.maxLength = 2000; ta.placeholder = "Was soll Nova ändern? z. B. „Mach die Überschriften größer“";
-    ta.setAttribute("aria-label", "Änderungswunsch");
-    const zeile = el("div", "rbtn");
-    const ab = el("button", "", "Abbrechen"), ok = el("button", "pri", "Ändern lassen"); ab.type = ok.type = "button";
-    const zu = () => { box.remove(); $("avAendern").setAttribute("aria-expanded", "false"); document.removeEventListener("mousedown", aussen, true); };
-    const los = () => {
-      const t = ta.value.trim(); if (!t) return;
-      const d = avDaten(); send({ type: "artefakt_aendern", name: avName, text: t }); zu();
-      avSchliessen(); showView("chat");
-      if (d) vsNeuLaden({ pfad: "html/index.html", entwurf: d.name, folder: d.folder });
-      hinweis("Nova ändert das Artefakt im Chat");
-    };
-    const aussen = (ev) => { if (!box.contains(ev.target) && ev.target !== $("avAendern")) zu(); };
-    ab.addEventListener("click", zu); ok.addEventListener("click", los);
-    ta.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && (ev.ctrlKey || !ev.shiftKey)) { ev.preventDefault(); los(); } if (ev.key === "Escape") zu(); });
-    zeile.append(ab, ok); box.append(el("b", "", "Änderung wünschen"), ta, zeile);
-    const r = $("avAendern").getBoundingClientRect();
-    platziere(box, r.right - 340, r.bottom + 6);
-    $("avAendern").setAttribute("aria-expanded", "true");
-    document.addEventListener("mousedown", aussen, true);
-    ta.focus();
+    if (document.querySelector(".av-wunsch")) { avWunschZu(); return; }
+    if (avWaehlt()) avStelleModus(false);
+    avWunschOeffnen(null);
   });
   $("avEinklappen").addEventListener("click", () => {
     const zu = $("viewArtefakt").classList.toggle("eingeklappt");
@@ -4527,13 +4516,24 @@
           if (m.entwurf) fetch(`/api/entwurf/${encodeURIComponent(m.entwurf)}/geoeffnet`, { method: "POST" }).catch(() => {});
           send({ type: "library" }); break;
         case "gespeichert":
+          if (m.auftrag && aufgaben.has(m.auftrag)) { dlFertig(m); break; }
           if (m.ok) hinweis(`In Downloads gespeichert: ${m.name}`, "Im Ordner zeigen", () => send({ type: "download_zeigen", pfad: m.pfad }));
           else hinweis(m.fehler ? `Speichern fehlgeschlagen: ${m.fehler}` : "Speichern fehlgeschlagen");
           break;
         case "open_url": window.open(m.url, "_blank", "width=900,height=820"); break;
+        case "szenen": case "szenen_fehler": szNachricht(m); break;
+        case "szene_ergebnis":
+          hinweis(m.text.replace(/\.$/, ""));
+          if (!m.ok) document.querySelectorAll(".sz-k.laeuft").forEach((k) => k.classList.remove("laeuft"));
+          break;
+        case "artefakt_teil_ok": avTeilErgebnis(m); break;
+        case "artefakt_version_ok": avVersionOk(m); break;
         case "plugins": plug = m; renderPlugins(); if ($("plusMenu")) plusMenuBauen(); break;
         case "draft": openModal(m); break;
-        case "home": home = m; if (editId === null) scrollHalten(renderHome); break;
+        case "home":
+          home = m; if (editId === null) scrollHalten(renderHome); if ($("pal")) palRender();
+          if (!$("szEditor").hidden && $("szEditor").querySelector(".sz-geraete .sz-leer")) szEditor(szEditAktuell);   // Geräteliste kam erst nach dem Öffnen
+          break;
         case "live": scrollHalten(() => liveUpdate(m)); break;
         case "live_pause": livePausiert = true; break;
         case "energie": if (m.zeitraum === histZeit && m.offset === histOffset) renderHist(m); break;
@@ -4584,6 +4584,7 @@
       x.addEventListener("click", () => { anhaenge = anhaenge.filter((b) => b !== a); if (a.url) URL.revokeObjectURL(a.url); anhListe(); cmd.focus(); });
       li.append(t, x); ul.appendChild(li);
     });
+    anhVorschlaege();
   }
   async function anhHochladen(dateien) {
     for (const f of dateien) {
@@ -5180,9 +5181,11 @@
   flowObs.observe($("flowCard"));
   tabs("homeTabs", (t) => {
     homeTab = t;
-    $("layoutBtn").hidden = t === "historie";
-    if (t === "historie" && anordnen) anordnenSetzen(false);
+    $("layoutBtn").hidden = t === "historie" || t === "szenen";
+    if ((t === "historie" || t === "szenen") && anordnen) anordnenSetzen(false);
     $("homeUebersicht").hidden = t !== "uebersicht"; $("homeGeraete").hidden = t !== "geraete"; $("histSec").hidden = t !== "historie";
+    $("homeSzenen").hidden = t !== "szenen";
+    if (t === "szenen") { send({ type: "szenen" }); szRender(); }
     if (t === "historie") ladeHist();
     if (t === "uebersicht") { send({ type: "tarif" }); requestAnimationFrame(() => rasterZeichnen()); }
     if (t === "geraete") requestAnimationFrame(() => rG.zeichnen());
@@ -6081,7 +6084,8 @@
     const boxO = el("div", "e-inline"); boxO.append(neuO, eKnopf("Freigeben", "e-klein", dazu));
     gD.appendChild(eZeile("Ordner freigeben", "", boxO, "eNeuOrdner"));
     const g3 = eGruppe("Dateien");
-    g3.append(eZeile("Nova-Version", "", el("span", "e-wert", (einst.update && einst.update.version) || "unbekannt")),
+    const vBox = el("div", "e-inline"); vBox.append(el("span", "e-wert", (einst.update && einst.update.version) || "unbekannt"), eKnopf("Was ist neu", "e-klein", () => wasIstNeu()));
+    g3.append(eZeile("Nova-Version", "", vBox),
       eZeile("Programmordner", y.ordner, eKnopf("Öffnen", "e-klein", () => send({ type: "jarvis_ordner" }))),
       eZeile("Python", y.python, null));
     body.append(g1, eUpdate(), gD, g2, g3);
@@ -6174,6 +6178,7 @@
         break;
       case "modell_pull": {
         pullStand[m.name] = m;
+        aufgabePull(m);
         document.querySelectorAll(`#eBody [data-pull="${CSS.escape(m.name)}"], #aInhalt [data-pull="${CSS.escape(m.name)}"]`).forEach((z) => pullAnzeigen(z, m));
         if (m.fertig) { if (!m.fehler) hinweis(`${m.name} ist installiert`); send({ type: "einstellungen" }); if (!$("assi").hidden) send({ type: "assistent" }); }
         break;
@@ -6206,6 +6211,830 @@
         break;
     }
   }
+
+  // ============================================================ Aufgaben: lange Arbeiten mit Fortschritt, Abbrechen, Öffnen
+  const aufgaben = new Map();
+  let aufgKlein = false, dlNr = 0;
+  const AUFG_HAKEN = '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function aufgabe(id, d) {
+    const alt = aufgaben.get(id);
+    const a = Object.assign(alt || { id, start: Date.now() }, { status: "laeuft" }, d);
+    clearTimeout(a._weg);
+    if (a.status !== "laeuft") a._weg = setTimeout(() => aufgabeWeg(id), a.status === "fehler" ? 30000 : 120000);
+    aufgaben.set(id, a);
+    aufgabenRender();
+    return a;
+  }
+  function aufgabeWeg(id) {
+    const a = aufgaben.get(id); if (a) clearTimeout(a._weg);
+    aufgaben.delete(id); aufgabenRender();
+  }
+  function restZeit(a) {
+    if (a.prozent == null || a.prozent < 3 || a.prozent >= 100) return "";
+    const s = (Date.now() - a.start) / 1000; if (s < 4) return "";
+    const rest = s / a.prozent * (100 - a.prozent);
+    return rest < 60 ? `noch etwa ${Math.max(1, Math.round(rest))} Sekunden` : rest < 3600 ? `noch etwa ${Math.round(rest / 60)} Minuten` : `noch etwa ${Math.round(rest / 3600)} Std.`;
+  }
+  function aufgabenRender() {
+    let p = $("aufgaben");
+    if (!p) { p = el("section", "aufg"); p.id = "aufgaben"; p.setAttribute("aria-label", "Aufgaben"); document.body.appendChild(p); }
+    const liste = [...aufgaben.values()].sort((x, y) => ((x.status === "laeuft") === (y.status === "laeuft") ? y.start - x.start : x.status === "laeuft" ? -1 : 1));
+    p.hidden = !liste.length;
+    p.innerHTML = "";
+    if (!liste.length) return;
+    const laufen = liste.filter((a) => a.status === "laeuft").length, fertig = liste.length - laufen;
+    const zahl = [laufen && `${laufen} ${laufen === 1 ? "läuft" : "laufen"}`, fertig && `${fertig} fertig`].filter(Boolean).join(" · ");
+    p.classList.toggle("klein", aufgKlein);
+    const kopf = el("button", "aufg-kopf"); kopf.type = "button"; kopf.setAttribute("aria-expanded", String(!aufgKlein));
+    kopf.innerHTML = laufen ? '<span class="aufg-dreh" aria-hidden="true"></span>' : `<span class="aufg-ok">${AUFG_HAKEN}</span>`;
+    kopf.append(el("b", "", aufgKlein ? (laufen ? `${laufen} ${laufen === 1 ? "Aufgabe läuft" : "Aufgaben laufen"}` : `${fertig} fertig`) : "Aufgaben"),
+      el("span", "aufg-anz", aufgKlein ? "" : zahl));
+    kopf.insertAdjacentHTML("beforeend", '<svg class="aufg-pf" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>');
+    kopf.setAttribute("aria-label", aufgKlein ? `Aufgaben aufklappen – ${zahl}` : `Aufgaben zuklappen – ${zahl}`);
+    kopf.addEventListener("click", () => { aufgKlein = !aufgKlein; aufgabenRender(); const k = $("aufgaben").querySelector(".aufg-kopf"); if (k) k.focus(); });
+    p.appendChild(kopf);
+    if (aufgKlein) return;
+    const ul = el("ul", "aufg-liste");
+    liste.forEach((a) => {
+      const li = el("li", "aufg-z " + a.status);
+      const z1 = el("div", "aufg-z1");
+      if (a.status === "fertig") { const i = el("span", "aufg-ok"); i.innerHTML = AUFG_HAKEN; z1.appendChild(i); }
+      z1.appendChild(el("b", "", a.titel || "Aufgabe"));
+      if (a.rechts && a.status === "laeuft") z1.appendChild(el("span", "aufg-r", a.rechts));
+      if (a.status !== "laeuft") {
+        const x = el("button", "aufg-x"); x.type = "button"; x.setAttribute("aria-label", `${a.titel || "Aufgabe"} ausblenden`);
+        x.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+        x.addEventListener("click", () => aufgabeWeg(a.id)); z1.appendChild(x);
+      }
+      li.appendChild(z1);
+      if (a.status === "laeuft") {
+        const bar = el("div", "aufg-bar" + (a.prozent == null ? " offen" : "")); bar.setAttribute("role", "progressbar");
+        bar.setAttribute("aria-label", a.titel || "Fortschritt"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100");
+        if (a.prozent != null) bar.setAttribute("aria-valuenow", String(a.prozent));
+        const i = el("i"); if (a.prozent != null) i.style.width = Math.max(2, a.prozent) + "%";
+        bar.appendChild(i); li.appendChild(bar);
+      }
+      const z2 = el("div", "aufg-z2");
+      z2.appendChild(el("span", "aufg-t" + (a.status === "fehler" ? " fehler" : ""),
+        a.status === "laeuft" ? [a.text, restZeit(a)].filter(Boolean).join(" · ") : a.text || ""));
+      const kn = el("span", "aufg-kn");
+      if (a.status === "laeuft" && a.abbrechen) {
+        const b = el("button", "tool e-klein", a.bricht ? "Bricht ab …" : "Abbrechen"); b.type = "button"; b.disabled = !!a.bricht;
+        b.addEventListener("click", () => { a.bricht = true; a.abbrechen(); aufgabenRender(); });
+        kn.appendChild(b);
+      }
+      (a.status === "laeuft" ? [] : a.aktionen || []).forEach((k) => {
+        const b = el("button", "tool e-klein" + (k.pri ? " pri" : ""), k.label); b.type = "button";
+        b.addEventListener("click", () => { k.fn(); aufgabeWeg(a.id); });
+        kn.appendChild(b);
+      });
+      if (kn.childNodes.length) z2.appendChild(kn);
+      li.appendChild(z2); ul.appendChild(li);
+    });
+    p.appendChild(ul);
+  }
+  // Downloads/Exporte: send() meldet sie hier an, „gespeichert“ meldet sie fertig
+  const DL_TITEL = { pptx: "PowerPoint wird erstellt", folien_pdf: "PDF der Folien wird erstellt", pdf: "PDF wird erstellt",
+    docx: "Word-Datei wird erstellt", md: "Markdown wird gespeichert", xlsx: "Excel-Datei wird erstellt",
+    csv: "CSV wird gespeichert", json: "JSON wird gespeichert", png: "Bild wird erstellt" };
+  function dlStart(obj) {
+    const id = "dl" + (++dlNr); obj.auftrag = id;
+    const d = obj.entwurf && lib && lib.entwuerfe ? lib.entwuerfe.find((x) => x.name === obj.entwurf) : null;
+    aufgabe(id, { titel: DL_TITEL[obj.export] || "ZIP wird erstellt", text: d ? d.titel || artTitel(d.name) : obj.entwurf || "" });
+  }
+  function dlFertig(m) {
+    const a = aufgaben.get(m.auftrag);
+    if (m.ok) {
+      aufgabe(m.auftrag, { status: "fertig", titel: `Fertig: ${m.name}`, text: "In Downloads gespeichert", aktionen: [
+        { label: "Öffnen", pri: true, fn: () => send({ type: "download_oeffnen", pfad: m.pfad }) },
+        { label: "Im Ordner zeigen", fn: () => send({ type: "download_zeigen", pfad: m.pfad }) }] });
+    } else {
+      aufgabe(m.auftrag, { status: "fehler", titel: (a && a.titel || "Speichern").replace(/ wird (erstellt|gespeichert)$/, "") + " – fehlgeschlagen",
+        text: m.fehler || "Speichern fehlgeschlagen" });
+    }
+  }
+  function aufgabePull(m) {
+    const id = "pull:" + m.name;
+    if (m.fertig && m.fehler === "Abgebrochen") { aufgabeWeg(id); hinweis(`Download von ${m.name} abgebrochen`); return; }
+    if (m.fertig && !aufgaben.has(id)) return;
+    aufgabe(id, m.fertig
+      ? (m.fehler ? { status: "fehler", titel: `KI-Modell ${m.name}`, text: m.fehler }
+        : { status: "fertig", titel: `Installiert: ${m.name}`, text: "Steht in den Einstellungen zur Wahl", aktionen: [{ label: "Einstellungen", fn: () => einstAuf("ki") }] })
+      : { titel: `KI-Modell ${m.name} wird geladen`, prozent: m.prozent, rechts: /GB/.test(m.status || "") ? m.status : "",
+        text: /GB/.test(m.status || "") ? "" : m.status, abbrechen: () => send({ type: "modell_abbrechen", name: m.name }) });
+  }
+
+  // ============================================================ Befehlspalette (Strg+K)
+  const PAL_IC = {
+    chat: '<path d="M5 5h14v10H9l-4 4z"/>',
+    geraet: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+    stecker: '<rect x="5" y="4" width="14" height="16" rx="3"/><path d="M10 9v2M14 9v2M10 15h4"/>',
+    neu: '<path d="M12 5v14M5 12h14"/>',
+    einst: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+    ansicht: '<path d="M4 12h16M14 6l6 6-6 6"/>',
+    aus: '<path d="M12 3v8M7 6.3a7 7 0 1 0 10 0"/>',
+  };
+  const palNorm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
+  let palListe = [], palWahl = 0;
+  function palEintraege() {
+    const out = [];
+    const add = (gruppe, ic, titel, los, x = {}) => out.push({ gruppe, ic, titel, los, ...x });
+    ((home && !home.aus && home.geraete) || []).filter((e) => !e.messgeraet && !istPV(e)).forEach((e) => {
+      add("Smart Home", e.art === "licht" ? "geraet" : "stecker", `${e.name} ${e.an ? "ausschalten" : "einschalten"}`, () => {
+        send({ type: "home_set", id: e.id, umschalten: true }); e.an = !e.an; hinweis(`${e.name} ${e.an ? "an" : "aus"}`);
+      }, { rechts: !e.erreichbar ? "nicht erreichbar" : e.an ? "an" : "aus", an: e.erreichbar && e.an, worte: `${e.raum || ""} geraet licht schalten ${e.an ? "aus" : "an ein"}` });
+    });
+    ((szDaten && szDaten.szenen) || []).forEach((s) => add("Smart Home", "szene", `Szene „${s.name}“ starten`, () => {
+      send({ type: "szene_starten", id: s.id }); hinweis(`Szene „${s.name}“ startet …`);
+    }, { sym: s.symbol, worte: "szene" }));
+    (lib && lib.chats || []).filter((c) => !c.archiviert).slice(0, 200).forEach((c) => add("Chats und Artefakte", "chat", c.titel || "Chat", () => {
+      send({ type: "open_chat", id: c.id }); showView("chat");
+    }, { rechts: "Chat", worte: "chat", zeit: c.geaendert || "" }));
+    (lib && lib.entwuerfe || []).forEach((d) => add("Chats und Artefakte", "art", d.titel || (d.art !== "web" ? d.name : artTitel(d.name)), () => {
+      if (d.art !== "web") { showView("chat"); vsEntwurf(d.name); } else artefaktOeffnen(d.name);
+    }, { rechts: artTypName(d), typ: d.art !== "web" ? "fivem" : d.typ, worte: `artefakt ${artTypName(d)} ${d.name}`, zeit: d.geoeffnet || d.geaendert || "" }));
+    add("Aktionen", "neu", "Neuer Chat", () => newChat(), { worte: "neu chat gespraech" });
+    const NEU_TEXT = { dokument: "Neues Dokument", folien: "Neue Präsentation (Folien)", tabelle: "Neue Tabelle", design: "Neues Design",
+      daten: "Neue Datenauswertung", whiteboard: "Neues Whiteboard" };
+    Object.entries(ART_EINZELN).filter(([k]) => NEU_TEXT[k]).forEach(([k, t]) => add("Aktionen", "neu", NEU_TEXT[k], () => neuErstellen(k), { worte: `neu erstellen artefakt ${t}` }));
+    add("Aktionen", "aus", "Alle Lichter aus", () => { send({ type: "home_alle", art: "licht", an: false }); hinweis("Alle Lichter aus"); }, { worte: "smart home licht aus" });
+    add("Aktionen", "ansicht", "Szenen und Zeitpläne", () => homeTabOeffnen("szenen"), { worte: "smart home szene zeitplan timer" });
+    [["chat", "Chat"], ["library", "Bibliothek"], ["plugins", "Plugins"], ["home", "Smart Home"]].forEach(([v, t]) =>
+      add("Aktionen", "ansicht", `Zu ${t} wechseln`, () => showView(v), { worte: `ansicht oeffnen ${t}` }));
+    Object.entries(SEK_TITEL).forEach(([k, t]) => add("Einstellungen", "einst", `Einstellungen › ${t}`, () => einstAuf(k), { worte: "einstellungen optionen" }));
+    add("Einstellungen", "einst", "Was ist neu in Nova", () => wasIstNeu(), { worte: "changelog neuigkeiten update version aenderungen" });
+    return out;
+  }
+  function palSuchen(q) {
+    const alle = palEintraege(), worte = palNorm(q).split(/\s+/).filter(Boolean);
+    const GRUPPEN = ["Smart Home", "Chats und Artefakte", "Aktionen", "Einstellungen"];
+    let treffer;
+    if (!worte.length) {
+      const neu = (x) => [...x].sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
+      treffer = [...alle.filter((x) => x.ic === "szene").slice(0, 4), ...neu(alle.filter((x) => x.gruppe === "Chats und Artefakte")).slice(0, 5),
+        ...alle.filter((x) => x.gruppe === "Aktionen").slice(0, 4)];
+    } else {
+      treffer = alle.map((x) => {
+        const t = palNorm(x.titel), voll = t + " " + palNorm(x.worte);
+        if (!worte.every((w) => voll.includes(w))) return null;
+        const wert = t.startsWith(worte[0]) ? 0 : t.split(/\s+/).some((w) => w.startsWith(worte[0])) ? 1 : t.includes(worte[0]) ? 2 : 3;
+        return { x, wert };
+      }).filter(Boolean).sort((a, b) => a.wert - b.wert).map((t) => t.x);
+      const proGruppe = {};
+      treffer = treffer.filter((x) => (proGruppe[x.gruppe] = (proGruppe[x.gruppe] || 0) + 1) <= 6);
+    }
+    return GRUPPEN.flatMap((g) => treffer.filter((x) => x.gruppe === g));
+  }
+  function palIcon(x) {
+    if (x.ic === "szene") return szSvg(x.sym, 18);
+    if (x.ic === "art") return `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">${ART_ICON[x.typ] || ART_ICON.app}</svg>`;
+    return `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">${PAL_IC[x.ic] || PAL_IC.ansicht}</svg>`;
+  }
+  function palRender() {
+    const box = $("pal"); if (!box) return;
+    const inp = box.querySelector("input"), ul = box.querySelector(".pal-liste");
+    palListe = palSuchen(inp.value);
+    palWahl = Math.min(palWahl, Math.max(0, palListe.length - 1));
+    ul.innerHTML = "";
+    let gruppe = "";
+    palListe.forEach((x, i) => {
+      if (x.gruppe !== gruppe) { gruppe = x.gruppe; const h = el("li", "pal-gr", gruppe); h.setAttribute("role", "presentation"); ul.appendChild(h); }
+      const li = el("li", "pal-it" + (i === palWahl ? " an" : "")); li.id = "palO" + i; li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(i === palWahl));
+      const ic = el("span", "pal-ic" + (x.an ? " ein" : "")); ic.innerHTML = palIcon(x);
+      li.append(ic, el("span", "pal-t", x.titel));
+      if (x.rechts) li.appendChild(el("span", "pal-r" + (x.an ? " ein" : ""), x.rechts));
+      if (i === palWahl) li.insertAdjacentHTML("beforeend", '<kbd class="pal-kbd">Enter</kbd>');
+      li.addEventListener("mousemove", () => { if (palWahl !== i) { palWahl = i; palRender(); } });
+      li.addEventListener("click", () => palLos(i));
+      ul.appendChild(li);
+    });
+    if (!palListe.length) { const l = el("li", "pal-leer", "Nichts gefunden."); l.setAttribute("role", "presentation"); ul.appendChild(l); }
+    inp.setAttribute("aria-activedescendant", palListe.length ? "palO" + palWahl : "");
+    const an = ul.querySelector(".pal-it.an"); if (an) an.scrollIntoView({ block: "nearest" });
+  }
+  function palLos(i) { const x = palListe[i]; if (!x) return; palZu(false); x.los(); }
+  function palZu(fokus = true) {
+    const box = $("pal"); if (!box) return;
+    box.remove(); if (fokus && palZu._vorher && palZu._vorher.focus) palZu._vorher.focus();
+  }
+  function palAuf() {
+    if ($("pal")) { palZu(); return; }
+    palZu._vorher = document.activeElement;
+    if (!home) send({ type: "home" });
+    send({ type: "szenen" });
+    const hg = el("div", "pal-hg"); hg.id = "pal";
+    const box = el("div", "pal"); box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Befehlspalette");
+    const kopf = el("div", "pal-kopf");
+    kopf.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>';
+    const inp = el("input"); inp.type = "text"; inp.placeholder = "Suchen oder Befehl – Geräte, Szenen, Chats, Artefakte, Einstellungen";
+    inp.setAttribute("aria-label", "Suchen oder Befehl"); inp.setAttribute("role", "combobox"); inp.setAttribute("aria-expanded", "true");
+    inp.setAttribute("aria-controls", "palListe"); inp.setAttribute("aria-autocomplete", "list"); inp.autocomplete = "off"; inp.spellcheck = false;
+    kopf.append(inp, el("kbd", "pal-kbd", "Esc"));
+    const ul = el("ul", "pal-liste"); ul.id = "palListe"; ul.setAttribute("role", "listbox"); ul.setAttribute("aria-label", "Treffer");
+    const fuss = el("div", "pal-fuss");
+    fuss.innerHTML = "<span><kbd>↑</kbd> <kbd>↓</kbd> wählen</span><span><kbd>Enter</kbd> ausführen</span><span><kbd>Strg</kbd>+<kbd>K</kbd> von überall</span>";
+    box.append(kopf, ul, fuss); hg.appendChild(box); document.body.appendChild(hg);
+    palWahl = 0;
+    inp.addEventListener("input", () => { palWahl = 0; palRender(); });
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); palWahl = palListe.length ? (palWahl + 1) % palListe.length : 0; palRender(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); palWahl = palListe.length ? (palWahl - 1 + palListe.length) % palListe.length : 0; palRender(); }
+      else if (e.key === "Enter") { e.preventDefault(); palLos(palWahl); }
+      else if (e.key === "Escape") { e.preventDefault(); palZu(); }
+      else if (e.key === "Tab") e.preventDefault();
+    });
+    hg.addEventListener("mousedown", (e) => { if (e.target === hg) palZu(); });
+    palRender(); inp.focus();
+  }
+  function palTaste(e) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K")) { e.preventDefault(); e.stopPropagation(); palAuf(); return; }
+    if (e.key === "Escape" && $("pal")) { e.preventDefault(); e.stopPropagation(); palZu(); }   // auch wenn der Fokus nicht mehr im Suchfeld ist
+  }
+  addEventListener("keydown", palTaste, true);
+  $("avFrame").addEventListener("load", () => { try { const w = $("avFrame").contentWindow; if (w && !w.__novaPal) { w.__novaPal = 1; w.addEventListener("keydown", palTaste, true); } } catch (e) { /* fremd */ } });
+
+  // ============================================================ Dateien ablegen: passende Vorschläge
+  const ANH_VORSCHLAG = {
+    bild: [["Beschreiben", "Beschreibe, was auf dem Bild zu sehen ist."], ["Text herauslesen", "Lies den ganzen Text aus dem Bild heraus."],
+      ["Als App nachbauen", "Baue diese Oberfläche als Web-App nach."]],
+    tabelle: [["Auswerten", "Werte die Tabelle aus: Summen, Auffälligkeiten und die wichtigsten Erkenntnisse."],
+      ["Als Tabelle übernehmen", "Übernimm die Daten als Tabelle-Artefakt."], ["Diagramm daraus", "Mach aus den Daten ein Daten-Artefakt mit Diagramm."]],
+    dok: [["Zusammenfassen", "Fasse das Dokument kurz zusammen."], ["Wichtigste Punkte", "Liste die wichtigsten Punkte als Stichpunkte."],
+      ["Beträge als Tabelle", "Übernimm alle Beträge, Daten und Posten daraus als Tabelle-Artefakt."]],
+    code: [["Erklären", "Erkläre, was diese Datei macht."], ["Fehler suchen", "Prüfe die Datei auf Fehler und schlag Verbesserungen vor."]],
+  };
+  const anhArt = (a) => (a.bild ? "bild" : /\.(xlsx|xlsm|csv|tsv)$/i.test(a.name) ? "tabelle" : /\.(pdf|docx|pptx|txt|md|rtf)$/i.test(a.name) ? "dok" : "code");
+  function anhVorschlaege() {
+    let ul = $("anhVorschlag");
+    if (!ul) { ul = el("ul", "anh-vs"); ul.id = "anhVorschlag"; ul.setAttribute("aria-label", "Vorschläge für die Datei"); $("anhListe").after(ul); }
+    ul.innerHTML = "";
+    const fertig = anhaenge.filter((a) => a.id && !a.fehler);
+    ul.hidden = !fertig.length || anhaenge.length !== fertig.length;
+    if (ul.hidden) return;
+    const arten = [...new Set(fertig.map(anhArt))];
+    let liste = arten.length === 1 ? ANH_VORSCHLAG[arten[0]] : [["Zusammenfassen", "Fasse die Dateien kurz zusammen."]];
+    if (fertig.length > 1) liste = [...liste.slice(0, 2), ["Vergleichen", "Vergleiche die Dateien: Gemeinsamkeiten und Unterschiede."]];
+    liste.forEach(([t, text]) => {
+      const li = el("li"); const b = el("button", "anh-v", t); b.type = "button";
+      b.addEventListener("click", () => { cmd.value = text; $("composer").requestSubmit(); });
+      li.appendChild(b); ul.appendChild(li);
+    });
+    const li = el("li"); const b = el("button", "anh-v leise", "Frage dazu stellen"); b.type = "button";
+    b.addEventListener("click", () => { cmd.focus(); cmd.placeholder = "Was willst du zur Datei wissen?"; });
+    li.appendChild(b); ul.appendChild(li);
+  }
+
+  // ============================================================ Artefakt: Stelle anklicken und nur sie ändern
+  let avWahl = null, avTeilLetzt = null, avNochmal = null;
+  const AV_WAHL_CSS = "[data-nova-hover]{outline:2px dashed #8C96F2!important;outline-offset:3px!important;cursor:pointer!important}"
+    + "[data-nova-auswahl]{outline:2px solid #4F5BD5!important;outline-offset:4px!important;background-color:rgba(79,91,213,.10)!important}";
+  const AV_TAGNAME = { H1: "Überschrift", H2: "Überschrift", H3: "Überschrift", H4: "Überschrift", H5: "Überschrift", H6: "Überschrift",
+    P: "Absatz", LI: "Stichpunkt", TD: "Zelle", TH: "Spaltenkopf", IMG: "Bild", BUTTON: "Knopf", A: "Link", TABLE: "Tabelle",
+    TR: "Zeile", UL: "Liste", OL: "Liste", FIGURE: "Abbildung", BLOCKQUOTE: "Zitat", LABEL: "Beschriftung", INPUT: "Feld" };
+  const avDoc = () => { try { return $("avFrame").contentDocument; } catch (e) { return null; } };
+  const avWaehlt = () => $("avStelle").getAttribute("aria-pressed") === "true";
+  function avZiel(t) {
+    let z = t && t.nodeType === 1 ? t : t && t.parentElement;
+    const doc = z && z.ownerDocument;
+    while (z && /^(b|i|em|strong|span|small|sup|sub|mark|u|s|br|svg|path|g|circle|rect|line|polyline|polygon|tspan|text|use)$/i.test(z.tagName)
+      && z.parentElement && z.parentElement !== doc.body) z = z.parentElement;
+    if (!z || z === doc.body || z === doc.documentElement) return null;
+    return z;
+  }
+  function avPfad(z) {
+    const teile = [];
+    for (let k = z, n = 0; k && k.nodeType === 1 && k.tagName !== "BODY" && n < 5; k = k.parentElement, n++) {
+      let t = k.tagName.toLowerCase();
+      if (k.id) { teile.unshift(`${t}#${k.id}`); break; }
+      if (k.classList.length) t += "." + [...k.classList].filter((c) => !/^nova/.test(c)).slice(0, 2).join(".");
+      const gleich = k.parentElement ? [...k.parentElement.children].filter((x) => x.tagName === k.tagName) : [];
+      if (gleich.length > 1) t += `:nth-of-type(${gleich.indexOf(k) + 1})`;
+      teile.unshift(t);
+    }
+    return teile.join(" > ");
+  }
+  function avStelleModus(an) {
+    $("avStelle").setAttribute("aria-pressed", String(an));
+    $("viewArtefakt").classList.toggle("waehlt", an);
+    const doc = avDoc();
+    if (!doc || !doc.body) return;
+    if (an && !doc.getElementById("nova-wahl-css")) { const st = doc.createElement("style"); st.id = "nova-wahl-css"; st.textContent = AV_WAHL_CSS; (doc.head || doc.body).appendChild(st); }
+    if (an && !doc.__novaWahl) {
+      doc.__novaWahl = true;
+      doc.addEventListener("mouseover", (e) => {
+        if (!avWaehlt()) return;
+        doc.querySelectorAll("[data-nova-hover]").forEach((x) => x.removeAttribute("data-nova-hover"));
+        const z = avZiel(e.target); if (z) z.setAttribute("data-nova-hover", "");
+      }, true);
+      doc.addEventListener("click", (e) => {
+        if (!avWaehlt()) return;
+        e.preventDefault(); e.stopPropagation();
+        const z = avZiel(e.target); if (z) avGewaehlt(z);
+      }, true);
+      doc.addEventListener("keydown", (e) => { if (e.key === "Escape" && avWaehlt()) { avStelleModus(false); avWunschZu(); } }, true);
+    }
+    if (!an) doc.querySelectorAll("[data-nova-hover]").forEach((x) => x.removeAttribute("data-nova-hover"));
+    if (an) hinweis("Klick auf die Stelle, die sich ändern soll – Esc bricht ab");
+  }
+  function avGewaehlt(z) {
+    const doc = z.ownerDocument;
+    doc.querySelectorAll("[data-nova-auswahl],[data-nova-hover]").forEach((x) => { x.removeAttribute("data-nova-auswahl"); x.removeAttribute("data-nova-hover"); });
+    const html = z.outerHTML;
+    z.setAttribute("data-nova-auswahl", "");
+    const text = (z.innerText || z.textContent || z.getAttribute("alt") || "").replace(/\s+/g, " ").trim();
+    const art = AV_TAGNAME[z.tagName] || (z.tagName === "IMG" ? "Bild" : "Bereich");
+    avWahl = { html: html.slice(0, 6000), text: text.slice(0, 400), pfad: avPfad(z),
+      kurz: text ? `${art}: „${text.length > 48 ? text.slice(0, 46) + " …" : text}“` : art };
+    avStelleModus(false);
+    avWunschOeffnen(avWahl);
+  }
+  function avWunschZu() {
+    const b = document.querySelector(".av-wunsch"); if (b) { if (b._zu) b._zu(); else b.remove(); }
+    $("avAendern").setAttribute("aria-expanded", "false");
+  }
+  function avAuswahlWeg() { const doc = avDoc(); if (doc) doc.querySelectorAll("[data-nova-auswahl]").forEach((x) => x.removeAttribute("data-nova-auswahl")); avWahl = null; }
+  // Der Änderungs-Dialog: ohne Auswahl für das ganze Artefakt (Umsetzung im Chat), mit Auswahl nur für diese Stelle
+  function avWunschOeffnen(stelle, vorgabe = "") {
+    avWunschZu();
+    const box = el("div", "cmenu rbox av-wunsch"); box.setAttribute("role", "dialog"); box.setAttribute("aria-label", stelle ? "Diese Stelle ändern" : "Änderung wünschen");
+    const ta = el("textarea"); ta.rows = 3; ta.maxLength = 2000; ta.value = vorgabe;
+    ta.placeholder = stelle ? "Was soll sich hier ändern? z. B. „Kürzer“, „Erwähn die Vogelzüge“, „Rot statt Blau“" : "Was soll Nova ändern? z. B. „Mach die Überschriften größer“";
+    ta.setAttribute("aria-label", stelle ? "Änderungswunsch für die ausgewählte Stelle" : "Änderungswunsch");
+    const zeile = el("div", "rbtn");
+    const ab = el("button", "", "Abbrechen"), ok = el("button", "pri", stelle ? "Ändern" : "Ändern lassen"); ab.type = ok.type = "button";
+    const aussen = (ev) => { if (!box.contains(ev.target) && ev.target !== $("avAendern") && ev.target !== $("avStelle")) zu(); };
+    const zu = () => { box.remove(); $("avAendern").setAttribute("aria-expanded", "false"); document.removeEventListener("mousedown", aussen, true); if (stelle && !box._wartet) avAuswahlWeg(); };
+    box._zu = zu;
+    const los = () => {
+      const t = ta.value.trim(); if (!t) { ta.focus(); return; }
+      const d = avDaten();
+      if (!stelle) {
+        send({ type: "artefakt_aendern", name: avName, text: t }); zu();
+        avSchliessen(); showView("chat");
+        if (d) vsNeuLaden({ pfad: "html/index.html", entwurf: d.name, folder: d.folder });
+        hinweis("Nova ändert das Artefakt im Chat");
+        return;
+      }
+      avTeilLetzt = { name: avName, text: t, auswahl: stelle };
+      send({ type: "artefakt_teil", name: avName, text: t, auswahl: { html: stelle.html, text: stelle.text, pfad: stelle.pfad } });
+      aufgabe("teil:" + avName, { titel: `Nova ändert „${d ? d.titel || artTitel(d.name) : avName}“`, text: "nur die ausgewählte Stelle" });
+      box._wartet = true;
+      box.innerHTML = "";
+      const w = el("div", "av-w-warte"); w.setAttribute("role", "status");
+      w.innerHTML = '<span class="aufg-dreh" aria-hidden="true"></span>';
+      w.appendChild(el("span", "", "Nova ändert nur diese Stelle …"));
+      box.appendChild(w);
+    };
+    ab.addEventListener("click", zu); ok.addEventListener("click", los);
+    ta.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && (ev.ctrlKey || !ev.shiftKey)) { ev.preventDefault(); los(); } if (ev.key === "Escape") zu(); });
+    zeile.append(ab, ok);
+    box.appendChild(el("b", "", stelle ? "Diese Stelle ändern" : "Änderung wünschen"));
+    if (stelle) box.appendChild(el("span", "av-chip", stelle.kurz));
+    box.append(ta, zeile);
+    if (!stelle) {
+      const nur = el("button", "av-link", "Nur eine bestimmte Stelle ändern …"); nur.type = "button";
+      nur.addEventListener("click", () => { zu(); avStelleModus(true); });
+      box.appendChild(nur);
+    }
+    const r = (stelle ? $("avStelle") : $("avAendern")).getBoundingClientRect();
+    platziere(box, Math.max(8, r.right - 360), r.bottom + 6);
+    $("avAendern").setAttribute("aria-expanded", String(!stelle));
+    document.addEventListener("mousedown", aussen, true);
+    ta.focus();
+  }
+  function avTeilErgebnis(m) {
+    aufgabeWeg("teil:" + m.name);
+    const box = document.querySelector(".av-wunsch");
+    const letzt = avTeilLetzt;
+    if (!m.ok && m.weiter && letzt) {
+      if (box) { box._wartet = false; box._zu(); }
+      // keine eindeutige Stelle gefunden → wie bisher: Nova ändert das Artefakt im Chat
+      const d = lib.entwuerfe.find((x) => x.name === m.name);
+      send({ type: "artefakt_aendern", name: m.name, text: `Ändere nur diese Stelle („${(letzt.auswahl.text || "").slice(0, 200)}“): ${letzt.text}` });
+      if (view === "artefakt" && avName === m.name) { avSchliessen(); showView("chat"); }
+      if (d) vsNeuLaden({ pfad: "html/index.html", entwurf: d.name, folder: d.folder });
+      hinweis("Die Stelle war nicht eindeutig – Nova ändert es im Chat");
+      return;
+    }
+    if (!m.ok) { if (box) { box._wartet = false; box._zu(); } hinweis(m.fehler || "Die Änderung hat nicht geklappt"); return; }
+    if (view === "artefakt" && avName === m.name) $("avFrame").src = avUrl(m.name) + "?v=" + Date.now();
+    if (avVersAn) avVersLaden();
+    const ziel = box || (() => { const b = el("div", "cmenu rbox av-wunsch"); b.setAttribute("role", "dialog"); b.setAttribute("aria-label", "Ergebnis der Änderung"); document.body.appendChild(b); const r = $("avStelle").getBoundingClientRect(); platziere(b, Math.max(8, r.right - 360), r.bottom + 6); return b; })();
+    ziel._wartet = false; ziel.innerHTML = "";
+    const kopf = el("b", "av-w-ok"); kopf.innerHTML = AUFG_HAKEN; kopf.appendChild(document.createTextNode("Nur diese Stelle geändert"));
+    const diff = el("div", "av-diff");
+    if (m.alt) diff.appendChild(el("del", "", m.alt));
+    if (m.neu) diff.appendChild(el("ins", "", m.neu));
+    const zeile = el("div", "rbtn");
+    const passt = el("button", "pri", "Passt"), weg = el("button", "", "Rückgängig"), anders = el("button", "", "Andere Idee");
+    passt.type = weg.type = anders.type = "button";
+    const zu = () => { ziel.remove(); avWahl = null; };
+    ziel._zu = zu;
+    passt.addEventListener("click", zu);
+    weg.addEventListener("click", () => { send({ type: "artefakt_version", name: m.name, id: m.version, rueckgaengig: true }); zu(); });
+    anders.addEventListener("click", () => {
+      if (!letzt) return zu();
+      avNochmal = { ...letzt, text: `${letzt.text} (bitte anders als beim letzten Versuch${m.neu ? `: „${m.neu.slice(0, 160)}“` : ""})` };
+      send({ type: "artefakt_version", name: m.name, id: m.version, rueckgaengig: true });
+      ziel.innerHTML = ""; const w = el("div", "av-w-warte"); w.setAttribute("role", "status");
+      w.innerHTML = '<span class="aufg-dreh" aria-hidden="true"></span>'; w.appendChild(el("span", "", "Nova probiert es anders …"));
+      ziel.appendChild(w); ziel._wartet = true;
+    });
+    zeile.append(weg, anders, passt);
+    ziel.append(kopf, diff, el("small", "av-w-rest", "Der Rest bleibt, wie er war."), zeile);
+    passt.focus();
+  }
+  function avVersionOk(m) {
+    if (!m.ok) { hinweis(m.fehler || "Wiederherstellen fehlgeschlagen"); return; }
+    if (view === "artefakt" && avName === m.name) { avVersSicht = null; avVersHinweis(); $("avFrame").src = avUrl(m.name) + "?v=" + Date.now(); }
+    if (avVersAn) avVersLaden();
+    if (avNochmal && avNochmal.name === m.name) {
+      const n = avNochmal; avNochmal = null; avTeilLetzt = n;
+      send({ type: "artefakt_teil", name: n.name, text: n.text, auswahl: { html: n.auswahl.html, text: n.auswahl.text, pfad: n.auswahl.pfad } });
+      aufgabe("teil:" + n.name, { titel: "Nova probiert es anders", text: "nur die ausgewählte Stelle" });
+      return;
+    }
+    hinweis(m.rueckgaengig ? "Rückgängig gemacht" : "Stand wiederhergestellt – über „Versionen“ auch wieder zurück");
+  }
+
+  // ============================================================ Artefakt: Versionen ansehen und zurückholen
+  let avVersAn = false, avVersDaten = null, avVersSicht = null;
+  const avUhr = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  function avTag(iso) {
+    const d = new Date(iso), h = new Date(), g = new Date(); g.setDate(h.getDate() - 1);
+    if (d.toDateString() === h.toDateString()) return "Heute";
+    if (d.toDateString() === g.toDateString()) return "Gestern";
+    return d.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  }
+  async function avVersLaden() {
+    const name = avName; if (!name) return;
+    try { const r = await fetch(`/api/entwurf/${encodeURIComponent(name)}/versionen`); if (r.ok && avName === name) avVersDaten = await r.json(); }
+    catch (e) { avVersDaten = { versionen: [] }; }
+    avVersRender();
+  }
+  function avVersOeffnen(an) {
+    avVersAn = an;
+    $("avVersionen").setAttribute("aria-pressed", String(an));
+    $("avVers").hidden = !an;
+    document.querySelector(".av-buehne").classList.toggle("mit-vers", an);
+    if (an) { avVersDaten = null; avVersRender(); avVersLaden(); }
+    else if (avVersSicht) avVersZeigen(null);
+  }
+  function avVersRender() {
+    const box = $("avVers"); if (!box || !avVersAn) return;
+    box.innerHTML = "";
+    const kopf = el("div", "avv-kopf");
+    const zu = el("button", "av-ic"); zu.type = "button"; zu.setAttribute("aria-label", "Versionen schließen");
+    zu.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    zu.addEventListener("click", () => { avVersOeffnen(false); $("avVersionen").focus(); });
+    kopf.append(el("h2", "", "Versionen"), el("span", "avv-info", "automatisch gesichert"), zu);
+    box.appendChild(kopf);
+    if (!avVersDaten) { box.appendChild(el("p", "avv-leer", "Lade …")); return; }
+    const liste = el("ul", "avv-liste");
+    const punkt = (titel, unter, vid, aktuell) => {
+      const li = el("li"); const b = el("button", "avv-v" + ((avVersSicht || null) === vid ? " an" : "")); b.type = "button";
+      b.setAttribute("aria-pressed", String((avVersSicht || null) === vid));
+      b.append(el("b", "", titel), el("span", "avv-u" + (aktuell ? " jetzt" : ""), unter));
+      b.addEventListener("click", () => avVersZeigen(vid));
+      li.appendChild(b); return li;
+    };
+    let tag = "";
+    const kopfTag = (iso) => { const t = avTag(iso); if (t !== tag) { tag = t; const h = el("li", "avv-tag", t); h.setAttribute("role", "presentation"); liste.appendChild(h); } };
+    if (avVersDaten.geaendert) { kopfTag(avVersDaten.geaendert); }
+    liste.appendChild(punkt(avVersDaten.geaendert ? `${avUhr(avVersDaten.geaendert)} · Aktueller Stand` : "Aktueller Stand", "Aktuell", null, true));
+    (avVersDaten.versionen || []).forEach((v) => {
+      kopfTag(v.zeit);
+      liste.appendChild(punkt(avUhr(v.zeit), v.grund ? `Stand vor: ${v.grund.length > 70 ? v.grund.slice(0, 68) + " …" : v.grund}` : "Gesicherter Stand", v.id));
+    });
+    box.appendChild(liste);
+    if (!(avVersDaten.versionen || []).length) box.appendChild(el("p", "avv-leer", "Noch keine älteren Stände. Nova sichert vor jeder Änderung automatisch."));
+    else box.appendChild(el("p", "avv-leer", "Wiederherstellen sichert den aktuellen Stand vorher – nichts geht verloren."));
+  }
+  function avVersHinweis() {
+    const h = $("avVHinweis"), v = avVersSicht && avVersDaten && (avVersDaten.versionen || []).find((x) => x.id === avVersSicht);
+    h.hidden = !v; h.innerHTML = "";
+    if (!v) return;
+    const t = el("span"); t.append("Du siehst den Stand von ", el("b", "", `${avTag(v.zeit) === "Heute" ? "" : avTag(v.zeit) + ", "}${avUhr(v.zeit)}`), " – nur ansehen, nichts ist verändert.");
+    const hol = el("button", "tool e-klein pri", "Diesen Stand wiederherstellen"), zur = el("button", "tool e-klein", "Zurück zum aktuellen");
+    hol.type = zur.type = "button";
+    hol.addEventListener("click", () => { send({ type: "artefakt_version", name: avName, id: v.id }); hol.disabled = true; hol.textContent = "Stellt wieder her …"; });
+    zur.addEventListener("click", () => avVersZeigen(null));
+    h.append(t, hol, zur);
+  }
+  function avVersZeigen(vid) {
+    if (!avName) return;
+    if (vid && avWaehlt()) avStelleModus(false);
+    avVersSicht = vid || null;
+    $("avFrame").src = vid ? `/api/version/${encodeURIComponent(avName)}/${encodeURIComponent(vid)}/html/index.html?v=${Date.now()}` : avUrl(avName) + "?v=" + Date.now();
+    $("avStelle").disabled = !!vid;
+    avVersHinweis(); avVersRender();
+  }
+  // Tabellen-Helfer im Artefakt meldet: speichert / gespeichert / geht nicht
+  let avStatusZeit = 0;
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.nova !== "tabelle") return;
+    const ausAv = $("avFrame") && e.source === $("avFrame").contentWindow;
+    const s = $("avStatus");
+    if (e.data.status === "geht_nicht") { hinweis(e.data.text || "Diese Tabelle lässt sich hier nicht speichern"); if (ausAv) { s.textContent = "Nicht speicherbar"; s.className = "av-status warn"; } return; }
+    if (!ausAv) { if (e.data.status === "fehler") hinweis("Tabelle nicht gespeichert: " + e.data.text); return; }
+    clearTimeout(avStatusZeit);
+    if (e.data.status === "speichert") { s.textContent = "Speichert …"; s.className = "av-status"; }
+    else if (e.data.status === "gespeichert") {
+      s.innerHTML = AUFG_HAKEN; s.appendChild(document.createTextNode("Gespeichert")); s.className = "av-status ok";
+      if (avVersAn) avVersLaden();
+    } else { s.textContent = "Nicht gespeichert"; s.className = "av-status warn"; hinweis("Tabelle nicht gespeichert: " + e.data.text); }
+  });
+  function avKomfortZurueck() {
+    if (avWaehlt()) avStelleModus(false);
+    avWunschZu(); avWahl = null;
+    if (avVersAn) { avVersAn = false; $("avVersionen").setAttribute("aria-pressed", "false"); $("avVers").hidden = true; document.querySelector(".av-buehne").classList.remove("mit-vers"); }
+    avVersSicht = null; $("avVHinweis").hidden = true; $("avStelle").disabled = false;
+    $("avStatus").textContent = ""; $("avStatus").className = "av-status";
+  }
+  $("avStelle").addEventListener("click", (e) => { e.stopPropagation(); if (avWaehlt()) { avStelleModus(false); return; } avWunschZu(); avStelleModus(true); });
+  $("avVersionen").addEventListener("click", () => avVersOeffnen(!avVersAn));
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && view === "artefakt" && avWaehlt()) { avStelleModus(false); } });
+
+  // ============================================================ Smart Home: Szenen und Zeitpläne
+  let szDaten = null, szWartet = false, szFehler = false;
+  const SZ_IC = {
+    film: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/>',
+    mond: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+    sonne: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+    haus: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>',
+    licht: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+    kaffee: '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M11 3v3"/>',
+    party: '<path d="M4 20l5-14 9 9z"/><path d="M14 4v2M18 6l-1.5 1.5M20 10h-2"/>',
+    buch: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
+  };
+  const SZ_NAME = { film: "Film", mond: "Nacht", sonne: "Morgen", haus: "Unterwegs", licht: "Licht", kaffee: "Kaffee", party: "Feier", buch: "Lesen" };
+  const szSvg = (k, g = 22) => `<svg width="${g}" height="${g}" viewBox="0 0 24 24" aria-hidden="true">${SZ_IC[k] || SZ_IC.licht}</svg>`;
+  const szSchaltbar = () => ((home && home.geraete) || []).filter((e) => !e.messgeraet && !istPV(e));
+  function szText(s) {
+    const a = s.aktionen || [];
+    if (a.length <= 2) return a.map((x) => `${x.name} ${x.an ? (x.helligkeit ? x.helligkeit + " %" : "an") : "aus"}`).join(", ");
+    const an = a.filter((x) => x.an).length;
+    return `${a.length} Geräte · ${an} an, ${a.length - an} aus`;
+  }
+  function homeTabOeffnen(t) {
+    showView("home");
+    const b = document.querySelector(`#homeTabs [data-tab="${t}"]`); if (b) b.click();
+  }
+  function szRender() {
+    if (view !== "home" || homeTab !== "szenen") return;
+    const grid = $("szGrid"); grid.innerHTML = "";
+    const sz = (szDaten && szDaten.szenen) || [];
+    if (!szDaten) grid.appendChild(el("p", "sz-leer", "Lade …"));
+    else if (!sz.length) grid.appendChild(el("p", "sz-leer", "Noch keine Szene. Eine Szene schaltet mehrere Geräte mit einem Klick – z. B. „Filmabend“: Licht gedimmt, Fernseher an."));
+    sz.forEach((s) => {
+      const k = el("div", "sz-k");
+      const b = el("button", "sz-start"); b.type = "button"; b.innerHTML = szSvg(s.symbol);
+      b.append(el("b", "", s.name), el("span", "", szText(s)));
+      b.setAttribute("aria-label", `Szene ${s.name} starten: ${szText(s)}`);
+      b.addEventListener("click", () => {
+        send({ type: "szene_starten", id: s.id }); k.classList.add("laeuft"); hinweis(`Szene „${s.name}“ startet …`);
+        setTimeout(() => k.classList.remove("laeuft"), 1600);
+      });
+      const m = el("button", "sz-mehr"); m.type = "button"; m.innerHTML = DOTS;
+      m.setAttribute("aria-label", `Szene ${s.name}: weitere Aktionen`); m.setAttribute("aria-haspopup", "menu"); m.setAttribute("aria-expanded", "false");
+      m.addEventListener("click", (e) => {
+        e.stopPropagation();
+        vsDropdown(m, (menuEl) => {
+          eintrag(menuEl, "Bearbeiten", "", () => { menuZu(false); szEditor(s); });
+          eintrag(menuEl, "Löschen", "", (bt) => {
+            if (!bt.classList.contains("sure")) { bt.classList.add("sure"); bt.querySelector(".ml").textContent = "Wirklich löschen?"; return; }
+            menuZu(false); send({ type: "szene_loeschen", id: s.id }); hinweis(`Szene „${s.name}“ gelöscht`);
+          }, { cls: "rot" });
+        });
+      });
+      k.append(b, m); grid.appendChild(k);
+    });
+    zpRender();
+  }
+  function szFormular(box, titel, inhalt, speichern) {
+    box.hidden = false; box.innerHTML = "";
+    const f = el("form", "sz-form"); f.setAttribute("aria-label", titel); f.noValidate = true;
+    f.appendChild(el("h3", "", titel));
+    inhalt(f);
+    const z = el("div", "sz-fbtn");
+    const ab = el("button", "tool", "Abbrechen"), ok = el("button", "tool pri", "Speichern"); ab.type = "button"; ok.type = "submit";
+    ab.addEventListener("click", () => { box.hidden = true; box.innerHTML = ""; });
+    z.append(ab, ok); f.appendChild(z);
+    f.addEventListener("submit", (e) => { e.preventDefault(); if (speichern() !== false) { szWartet = true; szFehler = false; } });
+    f.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); box.hidden = true; box.innerHTML = ""; } });
+    box.appendChild(f);
+    const erstes = f.querySelector("input,select"); if (erstes) erstes.focus();
+    box.scrollIntoView({ block: "nearest" });
+  }
+  let szEditAktuell = null;
+  function szEditor(s) {
+    szEditAktuell = s || null;
+    $("zpEditor").hidden = true;
+    const zeilen = []; let name, sym = (s && s.symbol) || "licht";
+    szFormular($("szEditor"), s ? `Szene „${s.name}“ bearbeiten` : "Neue Szene", (f) => {
+      const nl = el("label", "sz-feld"); nl.appendChild(el("span", "", "Name"));
+      name = el("input"); name.maxLength = 40; name.value = s ? s.name : ""; name.placeholder = "z. B. Filmabend"; nl.appendChild(name);
+      const sf = el("fieldset", "sz-sym"); sf.appendChild(el("legend", "", "Symbol"));
+      Object.keys(SZ_IC).forEach((k) => {
+        const b = el("button", "sz-symb"); b.type = "button"; b.innerHTML = szSvg(k, 20); b.title = SZ_NAME[k];
+        b.setAttribute("aria-label", SZ_NAME[k]); b.setAttribute("aria-pressed", String(k === sym));
+        b.addEventListener("click", () => { sym = k; sf.querySelectorAll(".sz-symb").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
+        sf.appendChild(b);
+      });
+      const kopf = el("div", "sz-feld-r"); kopf.append(nl, sf);
+      const gl = el("fieldset", "sz-geraete"); gl.appendChild(el("legend", "", "Welche Geräte – und wie?"));
+      const geraete = szSchaltbar();
+      if (!geraete.length) gl.appendChild(el("p", "sz-leer", home ? "Keine schaltbaren Geräte gefunden." : "Lade Geräte …"));
+      geraete.forEach((e) => {
+        const alt = s && (s.aktionen || []).find((a) => a.key === e.key || a.name === e.name);
+        const z = el("div", "sz-gz"), id = "szg" + e.id;
+        const cb = el("input"); cb.type = "checkbox"; cb.id = id; cb.checked = !!alt;
+        const lab = el("label", "", e.name); lab.htmlFor = id;
+        const t = el("span", "sz-gn"); t.append(lab, el("small", "", e.raum || ""));
+        const wahl = el("select"); wahl.setAttribute("aria-label", `${e.name}: an oder aus`);
+        [["an", "An"], ["aus", "Aus"]].forEach(([v, tx]) => { const o = el("option", "", tx); o.value = v; wahl.appendChild(o); });
+        wahl.value = alt && !alt.an ? "aus" : "an";
+        let hell = null; const hw = el("span", "sz-hw");
+        if (e.dimmbar) {
+          hell = el("input"); hell.type = "range"; hell.min = "1"; hell.max = "100"; hell.value = String((alt && alt.helligkeit) || e.helligkeit || 100);
+          hell.setAttribute("aria-label", `${e.name}: Helligkeit`); hw.textContent = hell.value + " %";
+          hell.addEventListener("input", () => { hw.textContent = hell.value + " %"; });
+        }
+        const sync = () => { z.classList.toggle("aus", !cb.checked); wahl.disabled = !cb.checked; if (hell) hell.disabled = !cb.checked || wahl.value !== "an"; };
+        cb.addEventListener("change", sync); wahl.addEventListener("change", sync);
+        z.append(cb, t, wahl); if (hell) z.append(hell, hw);
+        gl.appendChild(z); sync(); zeilen.push({ e, cb, wahl, hell, hw, sync });
+      });
+      const jetzt = el("button", "tool e-klein", "Aktuellen Zustand übernehmen"); jetzt.type = "button";
+      jetzt.title = "Setzt jedes Gerät auf das, was es gerade ist – praktisch: erst alles einstellen, dann speichern";
+      jetzt.addEventListener("click", () => zeilen.forEach((r) => {
+        r.cb.checked = true; r.wahl.value = r.e.an ? "an" : "aus";
+        if (r.hell && r.e.helligkeit) { r.hell.value = String(r.e.helligkeit); r.hw.textContent = r.e.helligkeit + " %"; }
+        r.sync();
+      }));
+      if (geraete.length) gl.appendChild(jetzt);
+      f.append(kopf, gl);
+    }, () => {
+      const n = name.value.trim();
+      if (!n) { hinweis("Bitte einen Namen eingeben"); name.focus(); return false; }
+      const aktionen = zeilen.filter((r) => r.cb.checked).map((r) => ({ key: r.e.key, name: r.e.name, an: r.wahl.value === "an",
+        helligkeit: r.hell && r.wahl.value === "an" ? +r.hell.value : null }));
+      if (!aktionen.length) { hinweis("Wähle mindestens ein Gerät"); return false; }
+      send({ type: "szene_setzen", id: s ? s.id : null, name: n, symbol: sym, aktionen });
+      return true;
+    });
+  }
+  const zpWann = (iso) => {
+    const d = new Date(iso), h = new Date(), mo = new Date(); mo.setDate(h.getDate() + 1);
+    const uhr = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    if (d.toDateString() === h.toDateString()) return `heute ${uhr}`;
+    if (d.toDateString() === mo.toDateString()) return `morgen ${uhr}`;
+    return d.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" }) + " " + uhr;
+  };
+  function zpRender() {
+    const box = $("zpListe"); box.innerHTML = "";
+    const zp = (szDaten && szDaten.zeitplaene) || [];
+    if (szDaten && !zp.length) box.appendChild(el("p", "sz-leer", "Noch kein Zeitplan. Ein Zeitplan startet eine Szene oder schaltet ein Gerät – z. B. werktags um 7 die Kaffeemaschine."));
+    zp.forEach((z) => {
+      const aktiv = z.aktiv !== false;
+      const r = el("div", "zp-z" + (aktiv ? "" : " pausiert"));
+      const t = el("span", "zp-t");
+      t.append(el("span", "", z.text), el("small", "", `${z.tage_text} · ${aktiv ? (z.naechster ? "nächstes Mal " + zpWann(z.naechster) : "–") : "pausiert"}`));
+      const sw = el("button", "zp-sw"); sw.type = "button"; sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", String(aktiv));
+      sw.setAttribute("aria-label", `Zeitplan ${z.zeit_text}: ${z.text}`);
+      sw.addEventListener("click", () => { z.aktiv = !aktiv; send({ type: "zeitplan_aktiv", id: z.id, aktiv: z.aktiv }); zpRender(); });
+      const m = el("button", "sz-mehr"); m.type = "button"; m.innerHTML = DOTS;
+      m.setAttribute("aria-label", `Zeitplan ${z.zeit_text}: weitere Aktionen`); m.setAttribute("aria-haspopup", "menu"); m.setAttribute("aria-expanded", "false");
+      m.addEventListener("click", (e) => {
+        e.stopPropagation();
+        vsDropdown(m, (menuEl) => {
+          eintrag(menuEl, "Bearbeiten", "", () => { menuZu(false); zpEditor(z); });
+          eintrag(menuEl, "Löschen", "", (bt) => {
+            if (!bt.classList.contains("sure")) { bt.classList.add("sure"); bt.querySelector(".ml").textContent = "Wirklich löschen?"; return; }
+            menuZu(false); send({ type: "zeitplan_loeschen", id: z.id }); hinweis("Zeitplan gelöscht");
+          }, { cls: "rot" });
+        });
+      });
+      r.append(el("b", "zp-zeit", z.zeit_text), t, sw, m); box.appendChild(r);
+    });
+  }
+  function zpEditor(z) {
+    $("szEditor").hidden = true;
+    let art, uhr, versatz, wahl; const tage = new Set(z ? z.tage : [0, 1, 2, 3, 4]);
+    szFormular($("zpEditor"), z ? "Zeitplan bearbeiten" : "Neuer Zeitplan", (f) => {
+      const wann = el("div", "sz-feld-r");
+      const al = el("label", "sz-feld"); al.appendChild(el("span", "", "Wann"));
+      art = el("select"); [["uhr", "Uhrzeit"], ["sonnenaufgang", "Sonnenaufgang"], ["sonnenuntergang", "Sonnenuntergang"]].forEach(([v, t]) => { const o = el("option", "", t); o.value = v; art.appendChild(o); });
+      art.value = z && /^sonnen/.test(z.zeit) ? z.zeit : "uhr"; al.appendChild(art);
+      const ul = el("label", "sz-feld"); ul.appendChild(el("span", "", "Uhrzeit"));
+      uhr = el("input"); uhr.type = "time"; uhr.value = z && !/^sonnen/.test(z.zeit) ? z.zeit : "07:00"; ul.appendChild(uhr);
+      const vl = el("label", "sz-feld"); vl.appendChild(el("span", "", "Verschieben"));
+      versatz = el("select");
+      [[-60, "1 Std. früher"], [-30, "30 min früher"], [-15, "15 min früher"], [0, "genau dann"], [15, "15 min später"], [30, "30 min später"], [60, "1 Std. später"]]
+        .forEach(([v, t]) => { const o = el("option", "", t); o.value = String(v); versatz.appendChild(o); });
+      versatz.value = String((z && z.versatz) || 0); vl.appendChild(versatz);
+      const sync = () => { ul.hidden = art.value !== "uhr"; vl.hidden = art.value === "uhr"; };
+      art.addEventListener("change", sync); sync();
+      wann.append(al, ul, vl);
+      const tf = el("fieldset", "zp-tage"); tf.appendChild(el("legend", "", "An welchen Tagen"));
+      const knoepfe = [];
+      ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].forEach((t, i) => {
+        const b = el("button", "zp-tag", t); b.type = "button"; b.setAttribute("aria-pressed", String(tage.has(i)));
+        b.setAttribute("aria-label", ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"][i]);
+        b.addEventListener("click", () => { if (tage.has(i)) tage.delete(i); else tage.add(i); b.setAttribute("aria-pressed", String(tage.has(i))); });
+        knoepfe.push(b); tf.appendChild(b);
+      });
+      const setze = (l) => { tage.clear(); l.forEach((i) => tage.add(i)); knoepfe.forEach((b, i) => b.setAttribute("aria-pressed", String(tage.has(i)))); };
+      [["Täglich", [0, 1, 2, 3, 4, 5, 6]], ["Mo–Fr", [0, 1, 2, 3, 4]], ["Wochenende", [5, 6]]].forEach(([t, l]) => {
+        const b = el("button", "zp-schnell", t); b.type = "button"; b.addEventListener("click", () => setze(l)); tf.appendChild(b);
+      });
+      const wl = el("label", "sz-feld sz-breit"); wl.appendChild(el("span", "", "Was passiert"));
+      wahl = el("select");
+      const gs = el("optgroup"); gs.label = "Szene starten";
+      ((szDaten && szDaten.szenen) || []).forEach((s) => { const o = el("option", "", s.name); o.value = "s:" + s.id; gs.appendChild(o); });
+      if (gs.children.length) wahl.appendChild(gs);
+      [["an", "Gerät einschalten"], ["aus", "Gerät ausschalten"]].forEach(([a, t]) => {
+        const g = el("optgroup"); g.label = t;
+        szSchaltbar().forEach((e) => { const o = el("option", "", `${e.name} ${a === "an" ? "an" : "aus"}`); o.value = `${a}:${e.key}`; g.appendChild(o); });
+        if (g.children.length) wahl.appendChild(g);
+      });
+      if (z) {
+        const zi = z.ziel || {};
+        wahl.value = zi.szene ? "s:" + zi.szene : `${zi.an ? "an" : "aus"}:${zi.key}`;
+      }
+      wl.appendChild(wahl);
+      f.append(wann, tf, wl);
+    }, () => {
+      if (!tage.size) { hinweis("Wähle mindestens einen Tag"); return false; }
+      if (!wahl.value) { hinweis("Wähle eine Szene oder ein Gerät"); return false; }
+      const [a, rest] = [wahl.value.slice(0, wahl.value.indexOf(":")), wahl.value.slice(wahl.value.indexOf(":") + 1)];
+      const e = szSchaltbar().find((x) => x.key === rest);
+      const ziel = a === "s" ? { szene: rest } : { key: rest, name: e ? e.name : "", an: a === "an" };
+      send({ type: "zeitplan_setzen", zeitplan: { id: z ? z.id : null, zeit: art.value === "uhr" ? uhr.value : art.value,
+        versatz: +versatz.value, tage: [...tage], ziel } });
+      return true;
+    });
+  }
+  function szNachricht(m) {
+    if (m.type === "szenen_fehler") { szFehler = true; hinweis(m.text); return; }
+    szDaten = m;
+    if (szWartet) { if (!szFehler) { $("szEditor").hidden = true; $("zpEditor").hidden = true; $("szEditor").innerHTML = ""; $("zpEditor").innerHTML = ""; hinweis("Gespeichert"); } szWartet = false; szFehler = false; }
+    szRender();
+    if ($("pal")) palRender();
+  }
+  $("szNeu").addEventListener("click", () => szEditor(null));
+  $("zpNeu").addEventListener("click", () => zpEditor(null));
+
+  // ============================================================ Was ist neu (CHANGELOG.md)
+  function wnInline(t) {
+    const f = document.createDocumentFragment();
+    String(t).split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach((x) => {
+      if (/^\*\*[^*]+\*\*$/.test(x)) f.appendChild(el("b", "", x.slice(2, -2)));
+      else if (/^`[^`]+`$/.test(x)) f.appendChild(el("code", "", x.slice(1, -1)));
+      else if (x) f.appendChild(document.createTextNode(x));
+    });
+    return f;
+  }
+  function wnInhalt(text) {
+    const box = el("div", "wn-inhalt"); let ul = null;
+    text.split(/\r?\n/).forEach((z) => {
+      if (/^#\s/.test(z)) { ul = null; return; }                       // Titel steht schon im Kopf
+      let m;
+      if ((m = /^##\s+(.*)$/.exec(z))) { ul = null; const h = el("h3", "wn-v"); h.appendChild(wnInline(m[1])); box.appendChild(h); }
+      else if ((m = /^###\s+(.*)$/.exec(z))) { ul = null; const h = el("h4", "wn-g"); h.appendChild(wnInline(m[1])); box.appendChild(h); }
+      else if ((m = /^\s*[-*]\s+(.*)$/.exec(z))) { if (!ul) { ul = el("ul"); box.appendChild(ul); } const li = el("li"); li.appendChild(wnInline(m[1])); ul.appendChild(li); }
+      else if (z.trim()) { ul = null; const p = el("p"); p.appendChild(wnInline(z.trim())); box.appendChild(p); }
+    });
+    return box;
+  }
+  async function wasIstNeu() {
+    if ($("wasNeu")) return;
+    let d;
+    try { d = await (await fetch("/api/changelog", { cache: "no-store" })).json(); } catch (e) { hinweis("Änderungsliste nicht erreichbar"); return; }
+    if (!d.text) { hinweis("Keine Änderungsliste vorhanden"); return; }
+    const vorher = document.activeElement;
+    const hg = el("div", "wn-hg"); hg.id = "wasNeu";
+    const dlg = el("div", "wn-dlg"); dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "wnTitel");
+    const kopf = el("div", "wn-kopf"), h = el("h2", "", "Was ist neu"); h.id = "wnTitel";
+    const zu = el("button", "wn-zu"); zu.type = "button"; zu.setAttribute("aria-label", "Schließen");
+    zu.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    kopf.append(h, d.version ? el("span", "wn-ist", `Installiert: Version ${d.version}`) : "", zu);
+    dlg.append(kopf, wnInhalt(d.text)); hg.appendChild(dlg); document.body.appendChild(hg);
+    const schliessen = () => { hg.remove(); removeEventListener("keydown", taste, true); if (vorher && vorher.focus) vorher.focus(); };
+    const taste = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); schliessen(); } };
+    addEventListener("keydown", taste, true);
+    zu.addEventListener("click", schliessen);
+    hg.addEventListener("mousedown", (e) => { if (e.target === hg) schliessen(); });
+    zu.focus();
+    if (d.version) try { localStorage.setItem("nova_version_gesehen", d.version); } catch (e) { /* egal */ }
+  }
+  // Nach einem Update einmal Bescheid sagen (bei Neuinstallation nicht)
+  fetch("/api/changelog", { cache: "no-store" }).then((r) => r.json()).then((d) => {
+    if (!d.version) return;
+    let alt = null; try { alt = localStorage.getItem("nova_version_gesehen"); } catch (e) { return; }
+    if (!alt) { try { localStorage.setItem("nova_version_gesehen", d.version); } catch (e) { /* egal */ } return; }
+    if (alt !== d.version && d.text) hinweis(`Nova ist jetzt Version ${d.version}`, "Was ist neu", wasIstNeu);
+  }).catch(() => {});
 
   greeting();
   connect();

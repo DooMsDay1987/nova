@@ -62,6 +62,8 @@ from bildschirm import Bildschirm
 import einstellungen as E
 import assistent as A
 from tools import Tools
+from szenen import Szenen
+import designer as D
 
 BASE = Path(__file__).resolve().parent
 if not (BASE / "config.json").exists() and (BASE / "config.vorlage.json").exists():
@@ -139,6 +141,10 @@ class Jarvis:
         self.tools = Tools(cfg, BASE, notify=self.notify_threadsafe, coder=self.coder, emit=self.emit,
                            home=self.home)
         self.designer = Designer(cfg, BASE, self.coder, self.log_threadsafe, BASIS_URL)
+        self.szenen = Szenen(BASE, self.home, self.log_threadsafe,
+                             ort=lambda: (float((self.cfg.get("location") or {}).get("lat", 52.52)),
+                                          float((self.cfg.get("location") or {}).get("lon", 13.405))))
+        self.tools.szenen = self.szenen
         self.claude = ClaudeHilfe(cfg, BASE, self.log_threadsafe) if ClaudeHilfe else None
         self.designer.claude = self.claude
         self.gemini = GeminiHilfe(cfg, BASE, self.log_threadsafe)
@@ -226,6 +232,9 @@ class Jarvis:
             self.clients.discard(ws)
 
     async def emit(self, msg):
+        if msg.get("type") == "szenen_neu":
+            await self.broadcast(self.szenen.payload())
+            return
         if msg.get("type") == "klima_neu":
             await self.broadcast(self.daikin.zustand())
             return
@@ -1344,6 +1353,21 @@ class Jarvis:
         except Exception:  # noqa: BLE001
             pass
 
+    async def szenen_loop(self):
+        """Zeitpläne fürs Smart Home – prüft jede halbe Minute, ob einer dran ist."""
+        await asyncio.sleep(10)
+        while True:
+            try:
+                if self.lib.plugin_on("haus") and self.home.enabled:
+                    for z in self.szenen.faellig():
+                        text = await self.szenen.ausfuehren(z)
+                        await self.log(text)
+                        await self.broadcast(self.szenen.payload())
+                        await self.broadcast({"type": "home", "aus": False, "geraete": await home_liste(self.home)})
+            except Exception as e:  # noqa: BLE001
+                await self.log(f"Zeitplan: {e}")
+            await asyncio.sleep(30)
+
     async def klima_loop(self):
         """Daikin-Geräte abfragen – so selten, dass das Tageslimit (200) sicher reicht."""
         await asyncio.sleep(5)
@@ -1446,6 +1470,7 @@ class Jarvis:
         asyncio.create_task(self.energie_loop())
         asyncio.create_task(self.live_loop())
         asyncio.create_task(self.klima_loop())
+        asyncio.create_task(self.szenen_loop())
         asyncio.create_task(self.anker_loop())
         asyncio.create_task(self.waechter_loop())
         asyncio.create_task(self.update_loop())
@@ -1752,6 +1777,106 @@ async def entwurf_geoeffnet(name: str):
     return {"ok": True}
 
 
+# ---------------------------------------------------------------- Versionen eines Artefakts
+@app.get("/api/changelog")
+async def changelog():
+    """„Was ist neu“: CHANGELOG.md aus dem Nova-Ordner + installierte Version."""
+    datei = BASE / "CHANGELOG.md"
+    text = await asyncio.to_thread(datei.read_text, encoding="utf-8") if datei.is_file() else ""
+    version = ""
+    try:
+        version = (BASE / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        pass
+    return {"version": version, "text": text}
+
+
+@app.get("/api/entwurf/{name}/versionen")
+async def entwurf_versionen(name: str):
+    d = _entwurf_ordner(name)
+    if not d:
+        return JSONResponse({"fehler": "nicht gefunden"}, status_code=404)
+    return {"name": d.name, "versionen": await asyncio.to_thread(D.versionen, d),
+            "geaendert": datetime.datetime.fromtimestamp(max(
+                ((d / f).stat().st_mtime for f in D.UI_DATEIEN if (d / f).exists()), default=0)).isoformat(timespec="seconds")}
+
+
+@app.get("/api/version/{name}/{vid}/{pfad:path}")
+async def entwurf_version_datei(name: str, vid: str, pfad: str):
+    """Eine ältere Version nur ansehen: Dateien aus .ui_versionen/<vid>/, alles andere (Bilder) aus dem Entwurf."""
+    d = _entwurf_ordner(name)
+    if not d or not D.VERSION_RE.match(vid):
+        return JSONResponse({"fehler": "nicht gefunden"}, status_code=404)
+    v = (d / ".ui_versionen" / vid / pfad).resolve()
+    if v.is_file() and v.is_relative_to(d / ".ui_versionen" / vid):
+        return FileResponse(v, headers={"Cache-Control": "no-store"})
+    f = _entwurf_datei(name, pfad)
+    if not f or f.relative_to(d).parts[0].startswith("."):
+        return JSONResponse({"fehler": "nicht gefunden"}, status_code=404)
+    return FileResponse(f, headers={"Cache-Control": "no-store"})
+
+
+_TABELLE_RE = re.compile(r"<table\b[\s\S]*?</table\s*>", re.I)
+
+
+@app.post("/api/entwurf/{name}/tabellen")
+async def entwurf_tabellen(name: str, request: Request):
+    """Bearbeitete Tabellen aus der Artefakt-Ansicht dauerhaft speichern: die n-te <table> in index.html wird durch
+    die bearbeitete ersetzt. Vorher (höchstens alle 10 Minuten) eine Version sichern."""
+    if request.headers.get("origin") not in (None, "null", BASIS_URL, BASIS_URL.replace("127.0.0.1", "localhost")):
+        return JSONResponse({"fehler": "nicht erlaubt"}, status_code=403)
+    d = _entwurf_ordner(name)
+    idx = d / "html" / "index.html" if d else None
+    if not idx or not idx.is_file():
+        return JSONResponse({"fehler": "nicht gefunden"}, status_code=404)
+    if int(request.headers.get("content-length") or 0) > 4 * 1024 * 1024:
+        return JSONResponse({"fehler": "zu groß"}, status_code=413)
+    try:
+        tabellen = [str(t) for t in (await request.json()).get("tabellen") or []]
+    except ValueError:
+        return JSONResponse({"fehler": "ungültig"}, status_code=400)
+    html = idx.read_text(encoding="utf-8", errors="ignore")
+    alte = list(_TABELLE_RE.finditer(html))
+    if not alte or len(alte) != len(tabellen) or any(m.group(0).lower().count("<table") > 1 for m in alte) \
+            or any(not re.match(r"^<table\b[\s\S]*</table>$", t.strip(), re.I) or re.search(r"<script\b", t, re.I)
+                   for t in tabellen):
+        return JSONResponse({"fehler": "Diese Tabelle baut das Artefakt selbst per Skript – Änderungen lassen "
+                                       "sich hier nicht speichern. Sag Nova im Chat, was sich ändern soll."}, status_code=409)
+    neu = html
+    for m, t in reversed(list(zip(alte, tabellen))):
+        neu = neu[:m.start()] + t.strip() + neu[m.end():]
+    if neu == html:
+        return {"ok": True, "gleich": True}
+    vs = await asyncio.to_thread(D.versionen, d)
+    if not vs or (datetime.datetime.now() - datetime.datetime.fromisoformat(vs[0]["zeit"])).total_seconds() > 600:
+        await asyncio.to_thread(D.sichern, d, (), "Tabelle von Hand bearbeitet")
+    idx.write_text(neu, encoding="utf-8")
+    return {"ok": True}
+
+
+async def _artefakt_teil(ws, msg):
+    """Gezielte Änderung an der angeklickten Stelle eines Artefakts."""
+    name, wunsch = str(msg.get("name", ""))[:80], str(msg.get("text", "")).strip()[:2000]
+    auswahl = msg.get("auswahl") if isinstance(msg.get("auswahl"), dict) else {}
+    auswahl = {k: str(auswahl.get(k, ""))[:6000] for k in ("html", "text", "pfad")}
+    d = _entwurf_ordner(name)
+    antwort = {"type": "artefakt_teil_ok", "name": name, "ok": False}
+    if not d or not wunsch:
+        await ws.send_json({**antwort, "fehler": "Artefakt nicht gefunden"})
+        return
+    try:
+        res = await jarvis.designer.teil_aendern(d, wunsch, auswahl)
+    except Exception as e:  # noqa: BLE001
+        await jarvis.log(f"Gezielte Änderung an {name}: {e}")
+        res = None
+    if not res:
+        await ws.send_json({**antwort, "weiter": True})     # keine eindeutige Stelle → normale Änderung im Chat
+        return
+    await jarvis.log(f"Artefakt {d.name}: nur die ausgewählte Stelle geändert")
+    await ws.send_json({**antwort, "ok": True, **res})
+    await jarvis.broadcast(await asyncio.to_thread(jarvis.lib.payload, jarvis.coder))
+
+
 # ---------------------------------------------------------------- Design-Ansicht: Anpassungen an einzelnen Elementen
 # Gespeichert in html/nova_design.css (wird nach style.css eingebunden) + .ui_versionen/design.json (für die Ansicht).
 # Novas eigene Dateien bleiben unangetastet; „Alle verwerfen“ leert nur diese Datei.
@@ -1864,6 +1989,16 @@ async def entwurf_roh(name: str, pfad: str, vorschau: int = 0):
             return HTMLResponse(html, headers={"Cache-Control": "no-store"})
         except Exception as e:  # noqa: BLE001
             logger.info(f"Vorschau-Helfer nicht eingebaut: {e}")
+    if f.suffix.lower() in (".html", ".htm") and Designer.art_von(_entwurf_ordner(name)) == "web":
+        # Artefakt-Helfer: bearbeitete Tabellen speichern, Summen richtig rechnen
+        try:
+            html = f.read_text(encoding="utf-8", errors="ignore")
+            einschub = '<script src="/static/nova_artefakt.js" data-nova-helfer></script>\n'
+            m = list(re.finditer(r"</body\s*>", html, re.I))
+            html = html[:m[-1].start()] + einschub + html[m[-1].start():] if m else html + einschub
+            return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+        except OSError:
+            pass
     return FileResponse(f, headers={"Cache-Control": "no-store"})
 
 
@@ -2208,6 +2343,54 @@ async def ws_endpoint(ws: WebSocket):
                         await jarvis.broadcast(jarvis.snapshot())
                     jarvis.designer.letzter = d.name
                     asyncio.create_task(jarvis.handle_text(f"Ändere die UI {d.name}: {wunsch}"))
+            elif kind == "artefakt_teil":
+                asyncio.create_task(_artefakt_teil(ws, msg))
+            elif kind == "artefakt_version":
+                d = _entwurf_ordner(str(msg.get("name", "")))
+                ok, fehler = False, ""
+                if d:
+                    try:
+                        ok = await asyncio.to_thread(D.version_holen, d, str(msg.get("id", "")))
+                    except Exception as e:  # noqa: BLE001
+                        fehler = str(e)[:200]
+                await ws.send_json({"type": "artefakt_version_ok", "name": msg.get("name", ""), "ok": bool(ok),
+                                    "fehler": fehler, "rueckgaengig": bool(msg.get("rueckgaengig"))})
+                if ok:
+                    await jarvis.log(f"Artefakt {d.name}: Version wiederhergestellt")
+                    await jarvis.broadcast(await asyncio.to_thread(jarvis.lib.payload, jarvis.coder))
+            elif kind == "modell_abbrechen":
+                jarvis.ollama_e.abbrechen(str(msg.get("name", "")))
+            elif kind == "download_oeffnen":
+                f = Path(msg.get("pfad", "")).resolve()
+                if f.is_file() and f.parent == _downloads().resolve() and sys.platform == "win32":
+                    os.startfile(str(f))   # noqa: S606 – nur Dateien, die Nova selbst in Downloads gespeichert hat
+            elif kind == "szenen":
+                await ws.send_json(jarvis.szenen.payload())
+            elif kind in ("szene_setzen", "szene_loeschen", "zeitplan_setzen", "zeitplan_aktiv", "zeitplan_loeschen"):
+                sz = jarvis.szenen
+                try:
+                    if kind == "szene_setzen":
+                        s_ = sz.szene_setzen(msg.get("name"), msg.get("aktionen"), msg.get("symbol", "licht"), msg.get("id"))
+                        await jarvis.log(f"Smart Home: Szene „{s_['name']}“ gespeichert")
+                    elif kind == "szene_loeschen":
+                        sz.szene_loeschen(str(msg.get("id", "")))
+                    elif kind == "zeitplan_setzen":
+                        sz.zeitplan_setzen(msg.get("zeitplan") or {})
+                    elif kind == "zeitplan_aktiv":
+                        sz.zeitplan_aktiv(str(msg.get("id", "")), bool(msg.get("aktiv")))
+                    else:
+                        sz.zeitplan_loeschen(str(msg.get("id", "")))
+                except ValueError as e:
+                    await ws.send_json({"type": "szenen_fehler", "text": str(e)})
+                await jarvis.broadcast(sz.payload())
+            elif kind == "szene_starten":
+                if jarvis.lib.plugin_on("haus"):
+                    text = await jarvis.szenen.starten(str(msg.get("id", "")))
+                    await jarvis.log(f"Smart Home: {text}")
+                    await ws.send_json({"type": "szene_ergebnis", "id": msg.get("id"), "text": text,
+                                        "ok": not text.startswith("Keine") and " – " not in text})
+                    await jarvis.broadcast(jarvis.szenen.payload())
+                    await jarvis.broadcast({"type": "home", "aus": False, "geraete": await home_liste(jarvis.home)})
             elif kind == "datei_speichern":
                 fehler = ""
                 try:
@@ -2217,7 +2400,8 @@ async def ws_endpoint(ws: WebSocket):
                     fehler = str(e)[:200]
                     await jarvis.log(f"Download fehlgeschlagen: {e}")
                 await ws.send_json({"type": "gespeichert", "ok": bool(ziel), "pfad": str(ziel) if ziel else "",
-                                    "name": ziel.name if ziel else "", "fehler": fehler})
+                                    "name": ziel.name if ziel else "", "fehler": fehler,
+                                    "auftrag": str(msg.get("auftrag", ""))[:40]})
             elif kind == "download_zeigen":
                 f = Path(msg.get("pfad", "")).resolve()
                 if f.is_file() and f.parent == _downloads().resolve() and sys.platform == "win32":

@@ -55,7 +55,8 @@ TOOL_PLUGIN = {
     **{n: "coding" for n in ("fivem_script_erstellen", "fivem_wissen", "server_wissen", "ui_zeigen", "code_pruefen", "code_suchen", "ui_entwerfen", "ui_aendern",
                              "ui_rueckgaengig", "native_suchen")},
     **{n: "haus" for n in ("geraet_schalten", "geraete_status", "stromkosten", "energie_verlauf", "klima_steuern",
-                           "klima_status", "solarbank_status")},
+                           "klima_status", "solarbank_status", "szene_starten", "szene_anlegen", "zeitplan_anlegen",
+                           "zeitplaene_zeigen")},
 }
 
 
@@ -63,7 +64,7 @@ TOOL_PLUGIN = {
 # so kann eine Webseite mit versteckten Anweisungen nichts am PC oder im Haus auslösen.
 NACH_WEB_GESPERRT = {"programm_oeffnen", "programm_schliessen", "webseite_oeffnen", "ordner_oeffnen", "lautstaerke",
                      "medien", "pc_sperren", "pc_herunterfahren", "herunterfahren_abbrechen", "geraet_schalten",
-                     "klima_steuern", "bildschirm_klicken", "bildschirm_tippen", "taste_druecken", "bildschirm_scrollen"}
+                     "klima_steuern", "szene_starten", "szene_anlegen", "zeitplan_anlegen", "bildschirm_klicken", "bildschirm_tippen", "taste_druecken", "bildschirm_scrollen"}
 
 
 def duzen(cfg):
@@ -155,6 +156,7 @@ class Tools:
     def __init__(self, cfg, base_dir: Path, notify, coder=None, emit=None, home=None):
         self.cfg = cfg
         self.home = home    # Smart-Home (home.Home) oder None
+        self.szenen = None  # szenen.Szenen – setzt app.py
         self.coder = coder  # Coding-Modul (coder.Coder) oder None
         self.designer = None  # UI-Design (designer.Designer), wird von app.py gesetzt
         self.recherche = None  # Internet-Recherche (recherche.Recherche), wird von app.py gesetzt
@@ -467,6 +469,33 @@ class Tools:
                  "aktion": {"type": "string", "enum": ["an", "aus", "umschalten"]},
                  "helligkeit": {"type": "integer", "description": "Optional, 1-100 Prozent (nur dimmbare Lampen)"}},
                 ["geraet", "aktion"]),
+            _fn("szene_starten",
+                f"Startet eine Smart-Home-Szene (mehrere Geräte auf einmal). Vorhandene Szenen: "
+                f"{self.szenen.kurz() if self.szenen else 'keine'}. Nutzen bei z.B. 'Filmabend', 'Gute Nacht'.",
+                {"name": {"type": "string", "description": "Name der Szene"}}, ["name"]),
+            _fn("szene_anlegen",
+                "Legt eine Szene an oder ändert sie: welche Geräte an/aus sein sollen (Lampen optional mit Helligkeit). "
+                "Nur nutzen, wenn der Nutzer ausdrücklich eine Szene speichern/anlegen will.",
+                {"name": {"type": "string", "description": "Name der Szene, z.B. Filmabend"},
+                 "geraete": {"type": "array", "description": "Geräte der Szene",
+                             "items": {"type": "object", "properties": {
+                                 "geraet": {"type": "string", "description": "Gerätename"},
+                                 "aktion": {"type": "string", "enum": ["an", "aus"]},
+                                 "helligkeit": {"type": "integer", "description": "optional 1-100"}},
+                                 "required": ["geraet", "aktion"]}}},
+                ["name", "geraete"]),
+            _fn("zeitplan_anlegen",
+                "Legt einen wiederkehrenden Zeitplan an: zu einer Uhrzeit (oder bei Sonnenaufgang/-untergang) an "
+                "bestimmten Tagen eine Szene starten ODER ein Gerät schalten. Z.B. 'jeden Werktag um 7 Kaffeemaschine an'. "
+                "Für einmalige Erinnerungen stattdessen timer.",
+                {"uhrzeit": {"type": "string", "description": "HH:MM, oder 'sonnenaufgang' / 'sonnenuntergang'"},
+                 "tage": {"type": "string", "description": "z.B. 'täglich', 'Mo-Fr', 'Sa,So', 'Mo,Mi,Fr'"},
+                 "szene": {"type": "string", "description": "Name der Szene (statt Gerät)"},
+                 "geraet": {"type": "string", "description": "Gerätename (statt Szene)"},
+                 "aktion": {"type": "string", "enum": ["an", "aus"]},
+                 "helligkeit": {"type": "integer", "description": "optional 1-100"}},
+                ["uhrzeit"]),
+            _fn("zeitplaene_zeigen", "Listet die Smart-Home-Szenen und Zeitpläne mit nächster Ausführung."),
             _fn("geraete_status", "Zeigt, welche Geräte im Haus gerade an oder aus sind und wie viel Strom sie "
                 "verbrauchen (Watt, soweit messbar) – auch für 'Wie viel Strom verbrauche ich gerade?'. Für Kosten "
                 "und kWh pro Tag/Woche stattdessen stromkosten.",
@@ -681,6 +710,84 @@ class Tools:
         if self.emit:
             await self.emit({"type": "home"})
         return res
+
+    def _geraet_aktion(self, geraet, aktion, helligkeit=None):
+        ziele = self.home.find(geraet or "")
+        if len(ziele) != 1:
+            namen = ", ".join(d.name for d in (ziele or self.home.devices))
+            raise ValueError(f"'{geraet}' ist nicht eindeutig. Geräte: {namen}")
+        return {"name": ziele[0].name, "an": aktion in ("an", "ein"), "helligkeit": helligkeit}
+
+    async def szene_starten(self, name):
+        if not self.szenen:
+            return "Szenen sind nicht verfügbar."
+        res = await self.szenen.starten(name)
+        if self.emit:
+            await self.emit({"type": "home"})
+        return res
+
+    async def szene_anlegen(self, name, geraete):
+        if not self.szenen:
+            return "Szenen sind nicht verfügbar."
+        akt = [self._geraet_aktion(g.get("geraet"), g.get("aktion"), g.get("helligkeit")) for g in geraete or []]
+        alt = self.szenen.finden(name)
+        s = self.szenen.szene_setzen(name, akt, (alt or {}).get("symbol", "licht"), alt["id"] if alt else None)
+        if self.emit:
+            await self.emit({"type": "szenen_neu"})
+        return f"Szene „{s['name']}“ gespeichert: " + ", ".join(
+            f"{a['name']} {'an' if a['an'] else 'aus'}" for a in s["aktionen"]) + ". Sie steht unter Smart Home › Szenen."
+
+    @staticmethod
+    def _tage(text):
+        t = str(text or "täglich").lower().replace(" ", "")
+        if not t or t in ("täglich", "jedentag", "alle", "immer", "taeglich"):
+            return list(range(7))
+        if t in ("werktags", "werktag", "wochentags", "mo-fr", "montagbisfreitag"):
+            return list(range(5))
+        if t in ("wochenende", "sa-so", "sa,so", "saundso"):
+            return [5, 6]
+        kurz = ["mo", "di", "mi", "do", "fr", "sa", "so"]
+        out = set()
+        for teil in re.split(r"[,;/]+", t.replace("und", ",")):
+            if "-" in teil:
+                a, _, b = teil.partition("-")
+                if a[:2] in kurz and b[:2] in kurz:
+                    i, j = kurz.index(a[:2]), kurz.index(b[:2])
+                    out.update(range(i, j + 1) if i <= j else list(range(i, 7)) + list(range(0, j + 1)))
+            elif teil[:2] in kurz:
+                out.add(kurz.index(teil[:2]))
+        return sorted(out) or list(range(7))
+
+    async def zeitplan_anlegen(self, uhrzeit, tage="täglich", szene="", geraet="", aktion="an", helligkeit=None):
+        if not self.szenen:
+            return "Zeitpläne sind nicht verfügbar."
+        zeit = str(uhrzeit).strip().lower().replace("uhr", "").strip()
+        if re.fullmatch(r"\d{1,2}", zeit):
+            zeit += ":00"
+        zeit = zeit.replace(".", ":")
+        if szene:
+            s = self.szenen.finden(szene)
+            if not s:
+                return f"Keine Szene „{szene}“. Vorhanden: {self.szenen.kurz()}."
+            ziel = {"szene": s["id"]}
+        else:
+            ziel = self._geraet_aktion(geraet, aktion, helligkeit)
+        z = self.szenen.zeitplan_setzen({"zeit": zeit, "tage": self._tage(tage), "ziel": ziel})
+        if self.emit:
+            await self.emit({"type": "szenen_neu"})
+        n = self.szenen.naechster(z)
+        return (f"Zeitplan gespeichert: {self.szenen.beschreibung(z)}, {self.szenen.tage_text(z['tage'])} um "
+                f"{z['zeit']}" + (f" – nächstes Mal {n.strftime('%d.%m. %H:%M')} Uhr" if n else "") +
+                ". Er steht unter Smart Home › Szenen und lässt sich dort ausschalten.")
+
+    def zeitplaene_zeigen(self):
+        if not self.szenen:
+            return "Zeitpläne sind nicht verfügbar."
+        p = self.szenen.payload()
+        teile = ["Szenen: " + (", ".join(s["name"] for s in p["szenen"]) or "keine")]
+        for z in p["zeitplaene"]:
+            teile.append(f"- {z['zeit_text']} {z['tage_text']}: {z['text']}" + ("" if z.get("aktiv", True) else " (pausiert)"))
+        return "\n".join(teile) if p["zeitplaene"] else teile[0] + ". Keine Zeitpläne."
 
     def _klima_schemas(self):
         raeume = ", ".join(g["name"] for g in self.daikin.geraete) or "Wohnzimmer, Badezimmer, Schlafzimmer"

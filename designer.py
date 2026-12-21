@@ -256,6 +256,101 @@ def _browser(eigener=""):
     return None
 
 
+VERSION_RE = re.compile(r"^\d{8}-\d{6}(-\d+)?$")
+
+
+def sichern(ordner: Path, kommende=(), grund=""):
+    """Sichert die UI-Dateien als Version unter .ui_versionen/<Zeitstempel>/ (höchstens 15 Versionen).
+    grund: was danach geändert wurde – steht in der Versionsliste („vor: Überschrift größer“)."""
+    ordner = Path(ordner)
+    vorhanden = [f for f in UI_DATEIEN if (ordner / f).exists()]
+    if not vorhanden:
+        return None
+    stempel = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    ziel, n = ordner / ".ui_versionen" / stempel, 1
+    while ziel.exists():                      # zwei Sicherungen in derselben Sekunde
+        ziel, n = ordner / ".ui_versionen" / f"{stempel}-{n}", n + 1
+    for f in vorhanden:
+        (ziel / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ordner / f, ziel / f)
+    # Dateien, die erst durch diesen Entwurf entstehen – beim Rückgängigmachen wieder entfernen
+    neu = [f for f in kommende if f in UI_DATEIEN and not (ordner / f).exists()]
+    if neu:
+        (ziel / ".neu").write_text("\n".join(neu), encoding="utf-8")
+    if grund:
+        (ziel / ".grund").write_text(str(grund).strip()[:300], encoding="utf-8")
+    alle = sorted(d for d in (ordner / ".ui_versionen").iterdir() if d.is_dir() and VERSION_RE.match(d.name))
+    for alt in alle[:-15]:
+        shutil.rmtree(alt, ignore_errors=True)
+    return ziel
+
+
+def versionen(ordner: Path):
+    """Gesicherte Versionen, neueste zuerst: [{id, zeit, grund}]."""
+    vdir = Path(ordner) / ".ui_versionen"
+    if not vdir.is_dir():
+        return []
+    out = []
+    for d in sorted((d for d in vdir.iterdir() if d.is_dir() and VERSION_RE.match(d.name)), reverse=True):
+        try:
+            zeit = datetime.datetime.strptime(d.name[:15], "%Y%m%d-%H%M%S").isoformat(timespec="seconds")
+        except ValueError:
+            continue
+        g = d / ".grund"
+        out.append({"id": d.name, "zeit": zeit, "grund": g.read_text(encoding="utf-8").strip() if g.is_file() else ""})
+    return out
+
+
+def version_holen(ordner: Path, vid: str, grund="Version wiederhergestellt"):
+    """Stellt eine Version wieder her. Der aktuelle Stand wird vorher selbst als Version gesichert –
+    das Wiederherstellen lässt sich also auch wieder rückgängig machen."""
+    ordner = Path(ordner)
+    v = ordner / ".ui_versionen" / vid
+    if not VERSION_RE.match(vid or "") or not v.is_dir():
+        raise RuntimeError("Diese Version gibt es nicht mehr.")
+    sichern(ordner, (), f"Zurückholen des Stands von {vid[9:11]}:{vid[11:13]} Uhr ({vid[6:8]}.{vid[4:6]}.)")
+    for f in UI_DATEIEN:
+        if (v / f).exists():
+            (ordner / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(v / f, ordner / f)      # neue Änderungszeit = jetzt
+        elif (ordner / f).exists() and (v / ".neu").exists() and f in (v / ".neu").read_text(encoding="utf-8").split():
+            (ordner / f).unlink()
+    return True
+
+
+TEIL_RE = re.compile(r"<<<ALT[ \t]*\r?\n(.*?)\r?\n===[ \t]*\r?\n(.*?)\r?\n?>>>", re.S)
+
+
+def _text_ohne_tags(html):
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html or "")).strip()
+
+
+def teil_ersetzen(code, paare):
+    """Setzt ALT→NEU-Paare in code um. Jedes ALT muss genau einmal vorkommen (Leerraum darf abweichen).
+    Gibt den neuen Code zurück oder None, wenn ein Paar nicht eindeutig passt."""
+    for alt, neu in paare:
+        if not alt.strip():
+            return None
+        if code.count(alt) == 1:
+            code = code.replace(alt, neu, 1)
+            continue
+        muster = r"\s+".join(re.escape(t) for t in alt.split())
+        treffer = list(re.finditer(muster, code))
+        if len(treffer) != 1:
+            return None
+        m = treffer[0]
+        code = code[:m.start()] + neu + code[m.end():]
+    return code
+
+
+TEIL_SYSTEM = (
+    "Du änderst gezielt EINE Stelle in einer Web-Datei (HTML/CSS/JS). Der Nutzer hat ein Element angeklickt und sagt, "
+    "was sich dort ändern soll. Ändere nur diese Stelle (und höchstens direkt Dazugehöriges), alles andere bleibt "
+    "Zeichen für Zeichen gleich. Antworte NUR mit einem oder mehreren Blöcken in genau diesem Format, ohne Erklärung:\n"
+    "<<<ALT\n(exakt kopierter, zusammenhängender Text aus der Datei – genug, damit er nur einmal vorkommt)\n===\n"
+    "(der neue Text an seiner Stelle)\n>>>\nSchreibe deutsche Texte mit echten Umlauten (ä, ö, ü, ß).")
+
+
 class Designer:
     def __init__(self, cfg, base: Path, coder, log, basis_url):
         d = cfg.get("design", {})
@@ -420,23 +515,8 @@ class Designer:
                 out[p] = code
         return out
 
-    def _sichern(self, ordner: Path, kommende=()):
-        vorhanden = [f for f in UI_DATEIEN if (ordner / f).exists()]
-        if not vorhanden:
-            return None
-        ziel = ordner / ".ui_versionen" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-        for f in vorhanden:
-            (ziel / f).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ordner / f, ziel / f)
-        # Dateien, die erst durch diesen Entwurf entstehen – beim Rückgängigmachen wieder entfernen
-        neu = [f for f in kommende if f in UI_DATEIEN and not (ordner / f).exists()]
-        if neu:
-            (ziel / ".neu").write_text("\n".join(neu), encoding="utf-8")
-        # nur die letzten 15 Versionen behalten
-        alle = sorted((ordner / ".ui_versionen").iterdir())
-        for alt in alle[:-15]:
-            shutil.rmtree(alt, ignore_errors=True)
-        return ziel
+    def _sichern(self, ordner: Path, kommende=(), grund=""):
+        return sichern(ordner, kommende, grund)
 
     def _schreiben(self, ordner: Path, dateien: dict, art="fivem"):
         warn = []
@@ -1126,7 +1206,7 @@ class Designer:
 
     async def _fertig(self, name, ordner, dateien, antwort, aufgabe, user, neu, t0, art="fivem", vorlage=None, plan=""):
         ordner.mkdir(parents=True, exist_ok=True)
-        gesichert = self._sichern(ordner, list(dateien))
+        gesichert = self._sichern(ordner, list(dateien), "" if neu else aufgabe)
         warn = self._schreiben(ordner, dateien, art)
         (ordner / ART_DATEI).write_text(art, encoding="utf-8")
         if vorlage:
@@ -1228,6 +1308,52 @@ class Designer:
                 "files": files, "version": gesichert.name if gesichert else None, "art": art, "abgleich": abgleich,
                 "offen": list(beste[3]) if self.pruefen_an and beste is not None else []}
 
+    async def teil_aendern(self, ordner: Path, wunsch: str, auswahl: dict):
+        """Ändert nur die angeklickte Stelle eines Artefakts (Suchen/Ersetzen statt alles neu schreiben).
+        Gibt {datei, alt, neu, version} zurück oder None, wenn das Modell keine eindeutig passende Stelle liefert."""
+        ordner = Path(ordner)
+        text = _text_ohne_tags(auswahl.get("html") or auswahl.get("text") or "")[:400]
+        stueck = " ".join(text.split()[:6])
+        kandidaten = [f for f in UI_DATEIEN if (ordner / f).is_file()]
+        datei = kandidaten[0] if kandidaten else None
+        if stueck:      # wo steht der angeklickte Text? (Folien werden oft erst per Skript gebaut)
+            for f in kandidaten:
+                inhalt = (ordner / f).read_text(encoding="utf-8", errors="ignore")
+                if stueck in _text_ohne_tags(inhalt) or stueck in inhalt:
+                    datei = f
+                    break
+        if not datei:
+            return None
+        code = (ordner / datei).read_text(encoding="utf-8", errors="ignore")
+        if len(code) > 60000:
+            return None
+        user = (f"DATEI: {datei}\n```\n{code}\n```\n\n"
+                f"ANGEKLICKTES ELEMENT (so steht es gerade auf der Seite):\n{(auswahl.get('html') or '')[:3000]}\n"
+                + (f"Ort: {auswahl.get('pfad')}\n" if auswahl.get("pfad") else "") +
+                f"\nWUNSCH: {wunsch}")
+        modus = self.claude.modus if self.claude else "aus"
+        wahl = {"immer": "claude", "gemini": "gemini", "groq": "groq"}.get(modus, "")
+        if wahl == "gemini" and not (self.gemini and self.gemini.bereit):
+            wahl = ""
+        if wahl == "groq" and not (self.groq and self.groq.bereit):
+            wahl = ""
+        self._wahl, self._claude_jetzt = wahl, bool(wahl)
+        try:
+            self._melde(f"{self.wer} ändert die ausgewählte Stelle")
+            antwort = await self._chat(TEIL_SYSTEM, user)
+        finally:
+            self._wahl, self._claude_jetzt = "", False
+        paare = [(a.strip("\n"), n.strip("\n")) for a, n in TEIL_RE.findall(antwort or "")]
+        neu_code = teil_ersetzen(code, paare) if paare else None
+        if neu_code is None or neu_code == code:
+            return None
+        v = sichern(ordner, (), wunsch)
+        (ordner / datei).write_text(neu_code, encoding="utf-8")
+        alt_t = " … ".join(_text_ohne_tags(a) for a, _ in paare if _text_ohne_tags(a))
+        neu_t = " … ".join(_text_ohne_tags(n) for _, n in paare if _text_ohne_tags(n))
+        self.letzter = ordner.name
+        return {"datei": datei, "alt": alt_t[:400], "neu": neu_t[:400], "version": v.name if v else ""}
+
     def finden(self, name):
         """Sucht einen vorhandenen Entwurf (auch ohne Präfix oder nur mit Teil des Namens)."""
         roh = safe_name(name or "")
@@ -1253,7 +1379,7 @@ class Designer:
         else:
             raise RuntimeError("Welches Menü? Bitte den Resource-Namen nennen.")
         vdir = ordner / ".ui_versionen"
-        versionen = sorted(d for d in vdir.iterdir() if d.is_dir()) if vdir.exists() else []
+        versionen = sorted(d for d in vdir.iterdir() if d.is_dir() and VERSION_RE.match(d.name)) if vdir.exists() else []
         if not versionen:
             raise RuntimeError(f"Für {name} gibt es keine ältere Version.")
         v = versionen[-1]

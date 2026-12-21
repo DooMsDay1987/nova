@@ -30,7 +30,7 @@ MAX_ZIP = 300 * 1024 * 1024
 # Diese Ordner/Dateien fasst ein Update nie an
 NIE_ORDNER = {".venv", ".git", ".update", "__pycache__", "node_modules", ".ui_versionen"}
 NIE_DATEIEN = {"claude.json", "gemini.json", "groq.json", "github.json", "daikin.json", "tinytuya.json",
-               "tuya-raw.json", "anker.json", "devices.json", "geraete.json", "snapshot.json", "verbrauch.json",
+               "tuya-raw.json", "anker.json", "devices.json", "geraete.json", "szenen.json", "snapshot.json", "verbrauch.json",
                "config.json", "stimme.json", "tarif.json", "plugins.json", "ui_layout.json", ".env"}
 # Nutzerdaten: werden nur angelegt, wenn sie noch fehlen – nie überschrieben
 NUR_WENN_FEHLT_ORDNER = {"anhaenge", "bilder", "entwuerfe", "verlauf", "models", "vendor"}
