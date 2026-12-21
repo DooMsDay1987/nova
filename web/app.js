@@ -6047,24 +6047,6 @@
     }
     karte.appendChild(knoepfe);
     g.appendChild(karte);
-    // Einstellungen
-    const rIn = el("input", "e-in e-breit"); rIn.id = "eUpdRepo"; rIn.placeholder = u.standard || "besitzer/name"; rIn.value = u.repo && u.repo !== u.standard ? u.repo : ""; rIn.spellcheck = false; rIn.autocomplete = "off";
-    const rSp = () => { const v = rIn.value.trim(); ePfad("update.repo", v); setTimeout(() => send({ type: "einstellungen" }), 400); };
-    rIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); rSp(); } });
-    const rBox = el("div", "e-inline"); rBox.append(rIn, eKnopf("Speichern", "e-klein", rSp));
-    g.appendChild(eZeile("GitHub-Repository", `Woher die Updates kommen. Leer = ${u.standard || "Standard"}.`, rBox, "eUpdRepo"));
-    const zIn = el("input", "e-in e-kurz"); zIn.id = "eUpdZweig"; zIn.value = u.branch || "main"; zIn.spellcheck = false; zIn.autocomplete = "off";
-    zIn.addEventListener("change", () => { const v = zIn.value.trim() || "main"; if (v !== u.branch) { ePfad("update.branch", v); setTimeout(() => send({ type: "einstellungen" }), 400); } });
-    zIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); zIn.blur(); } });
-    g.appendChild(eZeile("Zweig", "Meist „main“.", zIn, "eUpdZweig"));
-    const tIn = el("input", "e-in e-breit"); tIn.id = "eUpdToken"; tIn.type = "password"; tIn.autocomplete = "off"; tIn.spellcheck = false;
-    tIn.placeholder = u.token ? "•••••••• (gespeichert)" : "github_pat_…";
-    const tSp = () => { const v = tIn.value.trim(); if (!v) return; ePfad("github_token", v); tIn.value = ""; setTimeout(() => send({ type: "einstellungen" }), 300); };
-    tIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); tSp(); } });
-    const tBox = el("div", "e-inline"); tBox.append(tIn, eKnopf("Speichern", "e-klein", tSp));
-    if (u.token) tBox.appendChild(eKnopf("Entfernen", "e-klein", () => { ePfad("github_token", ""); setTimeout(() => send({ type: "einstellungen" }), 300); }));
-    g.appendChild(eZeile("Zugangsschlüssel", "Nur für ein privates Repository nötig. Auf github.com → Settings → Developer settings → Fine-grained tokens; " +
-      "Rechte: nur „Contents: Read-only“ für dieses eine Repository. Bleibt auf diesem PC.", tBox, "eUpdToken"));
     g.appendChild(eZeile("Automatisch aktualisieren", "Beim Start und alle 12 Stunden – ohne Nachfrage, sobald Nova gerade nichts zu tun hat. Danach startet sie kurz neu.", eSchalter("update.auto", u.auto !== false, "Automatisch aktualisieren")));
     const neu = eKnopf("Neu starten", "e-klein", () => { updStatus = { phase: "neustart", text: "Nova startet neu …" }; einstRender(); send({ type: "nova_neustart" }); });
     neu.disabled = laeuft;

@@ -176,8 +176,7 @@ class Updater:
     @staticmethod
     def _fehler(r, repo):
         if r.status_code == 404:
-            return (f"„{repo}“ nicht gefunden – stimmt der Name und der Zweig? Bei einem privaten Repository "
-                    "brauchst du einen Zugangsschlüssel.")
+            return f"Die Nova-Updates auf GitHub ({repo}) sind gerade nicht erreichbar."
         if r.status_code == 422:
             return "Diesen Zweig gibt es in dem Repository nicht – meist heißt er „main“ oder „master“."
         if r.status_code == 401:
