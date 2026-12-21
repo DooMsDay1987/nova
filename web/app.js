@@ -27,9 +27,11 @@
   let lib = { chats: [], entwuerfe: [], notizen: [] }, libTab = "neu", plug = null, plugTab = "alle", view = "chat";
   const artZustand = { typ: "", zeit: "", sort: "geoeffnet", ansicht: "raster" };
   const ART_ZEITEN = [["", "Alle"], ["1", "Heute"], ["7", "Letzte 7 Tage"], ["30", "Letzte 30 Tage"]];   // Bibliothek › Artefakte: Zeitfilter
-  const ART_TYPEN = { dokument: "Dokumente", folien: "Folien", tabelle: "Tabellen", design: "Designs", daten: "Daten", whiteboard: "Whiteboards", app: "Apps" };
+  const ART_TYPEN = { dokument: "Dokumente", folien: "Folien", tabelle: "Tabellen", design: "Designs", daten: "Daten", whiteboard: "Whiteboards", app: "Apps", fivem: "FiveM-Scripts" };
   const ART_EINZELN = { dokument: "Dokument", folien: "Folien", tabelle: "Tabelle", design: "Design", daten: "Daten", whiteboard: "Whiteboard", app: "App" };
-  const ART_FARBE = { dokument: "#8DB9F5", folien: "#F7A56C", tabelle: "#86DB8E", design: "#C7B6FF", daten: "#F5A0A0", whiteboard: "#F6A6D2", app: "#B8B4AA" };
+  const ART_FARBE = { dokument: "#8DB9F5", folien: "#F7A56C", tabelle: "#86DB8E", design: "#C7B6FF", daten: "#F5A0A0", whiteboard: "#F6A6D2", app: "#B8B4AA", fivem: "#F2C46D" };
+  // Typ-Name einer Karte – FiveM-Scripts stehen bewusst nicht in ART_EINZELN (das speist die Erstellen-Menüs)
+  const artTypName = (d) => (d.art !== "web" ? "FiveM-Script" : ART_EINZELN[d.typ] || "App");
   let modalCode = null, voiceOn = true, home = null, homeTimer = null;
   let flowGroup = "raum", flowMode = "fluss", editId = null;
   let homeTab = "uebersicht", histZeit = "tag", histOffset = 0, histTick = 0;
@@ -1127,7 +1129,7 @@
       } else {
         if (view === "artefakt") { $("avFrame").src = "about:blank"; avName = null; document.title = "Nova"; }
         if (ziel.view === "library" && ziel.tab && ziel.tab !== libTab) {
-          libTab = ziel.tab;
+          libTab = ziel.tab === "entwuerfe" ? "artefakte" : ziel.tab;   // den Reiter „FiveM-Entwürfe“ gibt es nicht mehr
           document.querySelectorAll("#libTabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === libTab)));
           renderLib();
         }
@@ -3895,6 +3897,7 @@
     daten: '<rect x="4" y="11" width="4.5" height="9" rx="1"/><rect x="9.75" y="4" width="4.5" height="16" rx="1"/><rect x="15.5" y="8" width="4.5" height="12" rx="1"/>',
     whiteboard: '<circle cx="9" cy="9" r="5.5"/><rect x="10" y="10" width="10" height="10" rx="2.5"/>',
     app: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16"/>',
+    fivem: '<path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5"/>',
   };
 
   function artListZeit(iso) {
@@ -3911,12 +3914,18 @@
   // Karte wie bei Claude: Vorschaubild in einem Rahmen, darunter Titel und „Geöffnet: vor 2 Std.“
   function artefaktCard(d) {
     const card = el("div", "card art-card"); card.setAttribute("role", "button"); card.tabIndex = 0;
-    card.title = `${d.titel || artTitel(d.name)} – ${ART_EINZELN[d.typ] || "App"}${d.summary ? "\n" + d.summary : ""}`;
+    const fivem = d.art !== "web";
+    const oeffnen = () => (fivem ? vsEntwurf(d.name) : artefaktOeffnen(d.name));
+    if (fivem) d = { ...d, typ: "fivem" };
+    card.title = `${d.titel || (fivem ? d.name : artTitel(d.name))} – ${artTypName(d)}${d.summary ? "\n" + d.summary : ""}`;
     const box = el("div", "art-box"), rahmen = el("div", "art-rahmen");
     const platzhalter = () => {
       rahmen.innerHTML = `<div class="art-leer" style="--i:${ART_FARBE[d.typ] || ART_FARBE.app}"><svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true">${ART_ICON[d.typ] || ART_ICON.app}</svg></div>`;
     };
-    if (d.bild) {
+    if (fivem) {
+      const code = el("pre", "art-code", d.vorschau || "-- keine Vorschau");
+      rahmen.appendChild(code);
+    } else if (d.bild) {
       const img = el("img"); img.alt = ""; img.loading = "lazy"; img.decoding = "async";
       img.src = `/api/entwurf/${encodeURIComponent(d.name)}/titelbild?v=${d.bild}`;
       img.addEventListener("error", platzhalter);
@@ -3924,11 +3933,12 @@
     } else platzhalter();
     box.appendChild(rahmen);
     const text = el("div", "art-text");
-    text.append(el("b", "", d.titel || artTitel(d.name)),
-      el("small", "", d.geoeffnet ? `Geöffnet: ${wann(d.geoeffnet)}` : `Erstellt: ${wann(d.geaendert)}`));
+    text.append(el("b", "", d.titel || (fivem ? d.name : artTitel(d.name))),
+      el("small", "", fivem ? `${d.dateien} Dateien · ${wann(d.geaendert)}`
+        : d.geoeffnet ? `Geöffnet: ${wann(d.geoeffnet)}` : `Erstellt: ${wann(d.geaendert)}`));
     const typ = el("span", "art-typ"); typ.style.setProperty("--i", ART_FARBE[d.typ] || ART_FARBE.app);
     typ.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">${ART_ICON[d.typ] || ART_ICON.app}</svg>`;
-    typ.appendChild(document.createTextNode(ART_EINZELN[d.typ] || "App"));
+    typ.appendChild(document.createTextNode(artTypName(d)));
     // Symbol für die Listenansicht (wie bei Claude: farbiges Typ-Symbol links neben dem Namen)
     const lic = el("span", "art-lic"); lic.style.setProperty("--i", ART_FARBE[d.typ] || ART_FARBE.app);
     lic.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">${d.typ && ART_ICON[d.typ] ? ART_ICON[d.typ] : ART_LISTE_APP}</svg>`;
@@ -3939,21 +3949,22 @@
     const mehr = el("button", "art-mehr"); mehr.type = "button"; mehr.innerHTML = DOTS;
     mehr.setAttribute("aria-label", "Weitere Aktionen: " + (d.titel || artTitel(d.name)));
     mehr.setAttribute("aria-haspopup", "menu"); mehr.setAttribute("aria-expanded", "false");
-    mehr.addEventListener("click", (e) => { e.stopPropagation(); artKartenMenue(d, mehr); });
+    const menue = (k) => (fivem ? fivemKartenMenue(d, k) : artKartenMenue(d, k));
+    mehr.addEventListener("click", (e) => { e.stopPropagation(); menue(mehr); });
     mehr.addEventListener("keydown", (e) => e.stopPropagation());
     box.appendChild(mehr);
     const mehrL = mehr.cloneNode(true); mehrL.classList.add("art-mehr-l");
-    mehrL.addEventListener("click", (e) => { e.stopPropagation(); artKartenMenue(d, mehrL); });
+    mehrL.addEventListener("click", (e) => { e.stopPropagation(); menue(mehrL); });
     mehrL.addEventListener("keydown", (e) => e.stopPropagation());
     text.querySelector("b").after(mehrL);
-    card.addEventListener("contextmenu", (e) => { e.preventDefault(); artKartenMenue(d, artZustand.ansicht === "liste" ? mehrL : mehr); });
-    card.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === card) artefaktOeffnen(d.name); });
+    card.addEventListener("contextmenu", (e) => { e.preventDefault(); menue(artZustand.ansicht === "liste" ? mehrL : mehr); });
+    card.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === card) oeffnen(); });
     if (d.angepinnt) {
       const pin = el("span", "art-pin"); pin.title = "Angepinnt";
       pin.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 3v2H6v-2l4-3zM12 15v6"/></svg>';
       card.appendChild(pin);
     }
-    card.addEventListener("click", () => artefaktOeffnen(d.name));
+    card.addEventListener("click", oeffnen);
     return card;
   }
 
@@ -4281,11 +4292,12 @@
       $("artZeitText").textContent = (ART_ZEITEN.find((z) => z[0] === artZustand.zeit) || ART_ZEITEN[0])[1];
       const ab = artZustand.zeit === "1" ? new Date(new Date().setHours(0, 0, 0, 0)).getTime()
         : artZustand.zeit ? Date.now() - Number(artZustand.zeit) * 86400000 : 0;
-      const liste = lib.entwuerfe.filter((d) => d.art === "web" && (!artZustand.typ || d.typ === artZustand.typ)
+      const typVon = (d) => (d.art !== "web" ? "fivem" : d.typ);
+      const liste = lib.entwuerfe.filter((d) => (!artZustand.typ || typVon(d) === artZustand.typ)
         && (!ab || new Date(d.geoeffnet || d.geaendert).getTime() >= ab)
-        && hit(d.name, d.titel, d.summary, ART_EINZELN[d.typ]));
+        && hit(d.name, d.titel, d.summary, d.art !== "web" ? d.vorschau : "", artTypName(d)));
       liste.sort((a, b) => (b.angepinnt ? 1 : 0) - (a.angepinnt ? 1 : 0)        // Angepinnte zuerst
-        || (artZustand.sort === "name" ? (a.titel || artTitel(a.name)).localeCompare(b.titel || artTitel(b.name), "de") : zeit(b).localeCompare(zeit(a))));
+        || (artZustand.sort === "name" ? (a.titel || a.name).localeCompare(b.titel || b.name, "de") : zeit(b).localeCompare(zeit(a))));
       liste.forEach((d) => cards.appendChild(artefaktCard(d)));
       $("libEmpty").textContent = q || artZustand.typ || artZustand.zeit ? "Nichts gefunden." : "Noch keine Artefakte. Oben eine Art wählen – Nova baut es und es erscheint hier.";
       $("libEmpty").hidden = liste.length > 0;
@@ -4309,8 +4321,7 @@
     const quelle = libTab === "archiv" ? lib.chats.filter((c) => c.archiviert) : aktiv;
     if (["neu", "chats", "archiv"].includes(libTab)) items.push(...quelle.filter((c) => hit(c.titel, c.vorschau, c.projekt)).map((c) => [c.geaendert, chatCard(c)]));
     // FiveM-Entwürfe nur noch FiveM; Web-Apps und Dokumente usw. sind Artefakte (unter „Neueste“ erscheint beides)
-    if (libTab === "neu" || libTab === "entwuerfe") items.push(...lib.entwuerfe.filter((d) => (libTab === "neu" || d.art !== "web")
-      && hit(d.name, d.summary, d.vorschau)).map((d) => [d.geaendert, d.art === "web" ? artefaktCard(d) : draftCard(d)]));
+    if (libTab === "neu") items.push(...lib.entwuerfe.filter((d) => hit(d.name, d.summary, d.vorschau)).map((d) => [d.geaendert, d.art === "web" ? artefaktCard(d) : draftCard(d)]));
     if (libTab === "neu" || libTab === "notizen") items.push(...lib.notizen.filter((n) => hit(n.text)).map((n) => [n.geaendert, noteCard(n)]));
     if (libTab === "neu" || libTab === "gelernt") items.push(...(lib.gelernt || []).filter((g) => hit(g.frage, g.vorschau, g.stichworte)).map((g) => [g.geaendert, gelerntCard(g)]));
     items.sort((a, b) => (b[0] || "").localeCompare(a[0] || ""));
@@ -4960,6 +4971,23 @@
 
   // ---------------------------------------------------------- ⋯-Menü der Artefakt-Karten (wie bei Claude)
   let artTasten = null, artDuplLeise = false;
+  // ⋯-Menü einer FiveM-Script-Karte: öffnen und (mit Rückfrage) in Novas Papierkorb legen
+  function fivemKartenMenue(d, knopf) {
+    let loeschKnopf = null;
+    const loeschen = () => {
+      const b = loeschKnopf; if (!b) return;
+      if (!b.classList.contains("sure")) { b.classList.add("sure"); b.querySelector(".ml").textContent = "Wirklich löschen?"; b.focus(); return; }
+      menuZu(false); send({ type: "artefakt_aktion", name: d.name, aktion: "loeschen" });
+      lib.entwuerfe = lib.entwuerfe.filter((x) => x.name !== d.name); renderLib(); renderRecent();
+      hinweis("In Novas Papierkorb verschoben (entwuerfe › .papierkorb)");
+    };
+    vsDropdown(knopf, (m) => {
+      eintrag(m, "Öffnen", "", () => { menuZu(false); vsEntwurf(d.name); });
+      trenner(m);
+      loeschKnopf = eintrag(m, "Löschen", "", loeschen, { cls: "rot" });
+    });
+  }
+
   function artKartenMenue(d, knopf) {
     avName = d.name;                       // die av*-Helfer (Link, Teilen, Verschieben) arbeiten mit avName
     const anpinnen = () => {
