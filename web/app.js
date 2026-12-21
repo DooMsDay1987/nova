@@ -4082,9 +4082,23 @@
   const avAls = (art) => { send({ type: "datei_speichern", export: art, entwurf: avName }); hinweis(art === "pdf" ? "PDF wird erstellt …" : "Wird in Downloads gespeichert …"); };
   function avExportEintraege(m, name = avName) {
     const d = lib.entwuerfe.find((x) => x.name === name), text = !d || ["dokument", "folien", "tabelle", "daten", "whiteboard", "design"].includes(d.typ);
-    const als = (art) => { send({ type: "datei_speichern", export: art, entwurf: name }); hinweis(art === "pdf" ? "PDF wird erstellt …" : "Wird in Downloads gespeichert …"); };
-    eintrag(m, "Als PDF herunterladen", "", () => { menuZu(false); als("pdf"); });
-    if (!d || d.typ === "dokument") {
+    const WARTEN = { pdf: "PDF wird erstellt …", folien_pdf: "Folien werden fotografiert …", pptx: "Folien werden fotografiert …", png: "Bild wird erstellt …" };
+    const als = (art) => { send({ type: "datei_speichern", export: art, entwurf: name }); hinweis(WARTEN[art] || "Wird in Downloads gespeichert …"); };
+    const typ = d ? d.typ : "dokument";
+    // passende Formate je Art zuerst, PDF für alle
+    if (typ === "folien") {
+      eintrag(m, "Als PowerPoint herunterladen (.pptx)", "", () => { menuZu(false); als("pptx"); });
+      eintrag(m, "Als PDF herunterladen", "", () => { menuZu(false); als("folien_pdf"); });
+    } else {
+      if (typ === "tabelle" || typ === "daten") {
+        eintrag(m, "Als Excel herunterladen (.xlsx)", "", () => { menuZu(false); als("xlsx"); });
+        eintrag(m, "Als CSV herunterladen", "", () => { menuZu(false); als("csv"); });
+        eintrag(m, "Als JSON herunterladen", "", () => { menuZu(false); als("json"); });
+      }
+      if (typ === "design") eintrag(m, "Als Bild herunterladen (.png)", "", () => { menuZu(false); als("png"); });
+      eintrag(m, "Als PDF herunterladen", "", () => { menuZu(false); als("pdf"); });
+    }
+    if (typ === "dokument") {
       eintrag(m, "Als Word-Dokument herunterladen", "", () => { menuZu(false); als("docx"); });
       eintrag(m, "Als Markdown herunterladen", "", () => { menuZu(false); als("md"); });
     }
@@ -4509,7 +4523,7 @@
           send({ type: "library" }); break;
         case "gespeichert":
           if (m.ok) hinweis(`In Downloads gespeichert: ${m.name}`, "Im Ordner zeigen", () => send({ type: "download_zeigen", pfad: m.pfad }));
-          else hinweis("Speichern fehlgeschlagen");
+          else hinweis(m.fehler ? `Speichern fehlgeschlagen: ${m.fehler}` : "Speichern fehlgeschlagen");
           break;
         case "open_url": window.open(m.url, "_blank", "width=900,height=820"); break;
         case "plugins": plug = m; renderPlugins(); if ($("plusMenu")) plusMenuBauen(); break;

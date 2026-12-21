@@ -1914,6 +1914,26 @@ def datei_speichern(msg):
         else:
             ziel.write_text(export_dok.als_markdown(roh), encoding="utf-8")
         return ziel
+    if msg.get("export") in ("xlsx", "csv", "json", "pptx", "folien_pdf", "png"):
+        # Tabelle/Daten → Excel, CSV, JSON · Folien → PowerPoint, PDF (eine Folie pro Seite) · Design → PNG
+        import export_artefakt
+        import export_dok
+        from designer import _browser
+        d = _entwurf_ordner(msg.get("entwurf", ""))
+        idx = (d / "html" / "index.html") if d else None
+        if not idx or not idx.is_file():
+            return None
+        titel = export_dok.titel(idx.read_text(encoding="utf-8", errors="replace")) or d.name.replace("_", " ")
+        name = re.sub(r'[\\/:*?"<>|]+', "_", titel).strip(" .")[:80] or d.name
+        art = msg["export"]
+        ziel = _frei(ziel_ordner, f"{name}.{export_artefakt.ENDUNG.get(art, art)}")
+        try:
+            export_artefakt.exportieren(art, idx.resolve(), ziel,
+                                        _browser((jarvis.cfg.get("design") or {}).get("browser", "")), titel)
+        except Exception:
+            ziel.unlink(missing_ok=True)
+            raise
+        return ziel
     if msg.get("zip"):
         d = _entwurf_ordner(msg.get("entwurf", ""))
         if not d:
@@ -2189,13 +2209,15 @@ async def ws_endpoint(ws: WebSocket):
                     jarvis.designer.letzter = d.name
                     asyncio.create_task(jarvis.handle_text(f"Ändere die UI {d.name}: {wunsch}"))
             elif kind == "datei_speichern":
+                fehler = ""
                 try:
                     ziel = await asyncio.to_thread(datei_speichern, msg)
                 except Exception as e:  # noqa: BLE001
                     ziel = None
+                    fehler = str(e)[:200]
                     await jarvis.log(f"Download fehlgeschlagen: {e}")
                 await ws.send_json({"type": "gespeichert", "ok": bool(ziel), "pfad": str(ziel) if ziel else "",
-                                    "name": ziel.name if ziel else ""})
+                                    "name": ziel.name if ziel else "", "fehler": fehler})
             elif kind == "download_zeigen":
                 f = Path(msg.get("pfad", "")).resolve()
                 if f.is_file() and f.parent == _downloads().resolve() and sys.platform == "win32":
