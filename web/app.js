@@ -1065,7 +1065,9 @@
   }
 
   // ------------------------------------------------------------ Ansichten
+  const IPLUG_GESPERRT = true;   // Interaktive Plugins vorerst gesperrt (Plus-Kachel zeigt ein Schloss)
   function showView(v) {
+    if (v === "iplugins" && IPLUG_GESPERRT) return;
     if (v !== "artefakt" && view === "artefakt" && $("avFrame")) { $("avFrame").src = "about:blank"; avName = null; document.title = $("brandName").textContent || "Nova"; }
     view = v;
     document.querySelectorAll(".view").forEach((s) => { s.hidden = s.dataset.v !== v; });
@@ -4726,7 +4728,7 @@
     fill(NEU[art]);
   }
   document.querySelectorAll("[data-new]").forEach((b) => b.addEventListener("click", () => neuErstellen(b.dataset.new)));
-  $("artMehr").addEventListener("click", () => showView("iplugins"));
+  $("artMehr").addEventListener("click", () => { if (!IPLUG_GESPERRT) showView("iplugins"); });
 
   // ------------------------------------------------------------ Interaktive Plugins (wie „Empfohlene interaktive Plugins“ bei Claude)
   // Dieselben Einträge wie bei Claude. Nova hat zu diesen Diensten noch keine Verbindung – „Hinzufügen“ öffnet die Seite des Anbieters.

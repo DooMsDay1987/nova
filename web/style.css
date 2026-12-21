@@ -1510,6 +1510,9 @@ body[data-state="thinking"] .nach-unten:hover .akt-ic { display: none; }
 .art-tiles .tile-plus { width: 84px; }
 .art-tiles .tile-plus span { background: var(--soft); color: var(--muted); border: 1px solid var(--line); }
 .art-tiles .tile-plus span svg path { stroke: var(--muted); }
+.art-tiles .tile-plus.gesperrt { cursor: not-allowed; }
+.art-tiles .tile-plus.gesperrt span svg rect { stroke: var(--muted); }
+.art-tiles .tile-plus.gesperrt:hover span { transform: none; filter: none; }
 /* Karten */
 #cards:has(.art-card) { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 26px 22px; }
 .art-card { gap: 10px; }

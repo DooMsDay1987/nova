@@ -6,7 +6,7 @@
 <title>Nova</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/style.css?v=v101">
+<link rel="stylesheet" href="/static/style.css?v=v103">
 <script>try { var t = localStorage.getItem("jarvis.theme"); if (t === "hell" || t === "dunkel") document.documentElement.dataset.theme = t; } catch (e) {}</script>
 </head>
 <body data-state="idle">
@@ -194,7 +194,7 @@
         <button type="button" class="tile" style="--t:#46299A;--i:#C7B6FF" data-new="design"><span><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg></span>Design</button>
         <button type="button" class="tile" style="--t:#7A1C1C;--i:#F5A0A0" data-new="daten"><span><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="4.5" height="9" rx="1"/><rect x="9.75" y="4" width="4.5" height="16" rx="1"/><rect x="15.5" y="8" width="4.5" height="12" rx="1"/></svg></span>Daten</button>
         <button type="button" class="tile" style="--t:#6B1646;--i:#F6A6D2" data-new="whiteboard"><span><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><rect x="10" y="10" width="10" height="10" rx="2.5"/></svg></span>Whiteboard</button>
-        <button type="button" class="tile tile-plus" id="artMehr" aria-label="Interaktive Plugins hinzufügen" data-tip="Interaktive Plugins hinzufügen"><span><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
+        <button type="button" class="tile tile-plus gesperrt" id="artMehr" aria-disabled="true" aria-label="Interaktive Plugins – noch gesperrt" data-tip="Noch gesperrt – kommt bald"><span><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span></button>
       </div>
       </div>
       <div class="cards" id="cards"></div>
@@ -546,6 +546,6 @@
     <div class="log" id="log"></div>
   </aside>
 </div>
-<script src="/static/app.js?v=v101"></script>
+<script src="/static/app.js?v=v103"></script>
 </body>
 </html>
