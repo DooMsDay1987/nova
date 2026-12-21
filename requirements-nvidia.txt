@@ -1,0 +1,3 @@
+# Nur mit NVIDIA-Grafikkarte: Spracherkennung (Whisper) auf der Grafikkarte (CUDA 12)
+nvidia-cublas-cu12
+nvidia-cudnn-cu12>=9,<10

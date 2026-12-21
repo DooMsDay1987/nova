@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="narco_ui.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="nn-root nn-root--right" id="root">
+  <div class="nn-panel nn-panel--lg">
+    <div class="nn-head">
+      <div class="nn-head__icon" data-icon="bag"></div>
+      <div class="nn-head__text">
+        <div class="nn-eyebrow">Hafen · Hinterhof</div>
+        <h1 class="nn-title">Schwarzmarkt</h1>
+        <p class="nn-sub">Keine Fragen, keine Quittung.</p>
+      </div>
+      <button class="nn-close" id="schliessen" data-icon="close"></button>
+    </div>
+
+    <div class="nn-body">
+      <div class="nn-stats">
+        <div class="nn-stat"><span class="nn-stat__label">Bargeld</span><span class="nn-stat__value" id="bargeld">–</span></div>
+        <div class="nn-stat"><span class="nn-stat__label">Schwarzgeld</span><span class="nn-stat__value" id="schwarzgeld">–</span></div>
+      </div>
+      <div class="nn-tabs" id="tabs"></div>
+      <div class="nn-list" id="liste"></div>
+    </div>
+
+    <div class="nn-foot nn-foot--split">
+      <div>
+        <div class="nn-label">Summe</div>
+        <div class="nn-money nn-money--lg" id="summe">0 $</div>
+      </div>
+      <div class="nn-row">
+        <button class="nn-btn nn-btn--ghost" id="leeren">Leeren</button>
+        <button class="nn-btn nn-btn--primary" id="kaufen"><span data-icon="cart"></span>Kaufen</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="narco_ui.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

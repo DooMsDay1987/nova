@@ -1,0 +1,3 @@
+/* Nur Ergänzungen zum Kit – Farben, Schriften und Bausteine kommen aus narco_ui.css */
+#liste { max-height: 380px; overflow-y: auto; padding-right: 4px; }
+.preis { min-width: 86px; text-align: right; }

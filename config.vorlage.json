@@ -1,0 +1,85 @@
+{
+  "name": "Nova",
+  "anrede": "Sir",
+  "port": 8765,
+  "llm": {
+    "base_url": "http://localhost:11434/v1",
+    "model": "qwen3:8b",
+    "api_key": "ollama",
+    "temperature": 0.6,
+    "max_history": 16
+  },
+  "stt": {
+    "device": "auto",
+    "model_gpu": "large-v3-turbo",
+    "compute_type_gpu": "float16",
+    "model": "small",
+    "language": "de"
+  },
+  "tts": {
+    "enabled": true,
+    "voice": "models/piper/de_DE-thorsten-high.onnx",
+    "speed": 1.0
+  },
+  "wakeword": {
+    "enabled": true,
+    "model": "hey_jarvis",
+    "threshold": 0.5
+  },
+  "audio": {
+    "input_device": null,
+    "silence_seconds": 1.0,
+    "max_record_seconds": 15,
+    "min_threshold": 350
+  },
+  "coding": {
+    "enabled": true,
+    "model": "qwen2.5-coder:14b",
+    "resources_dir": "",
+    "output_dir": "entwuerfe",
+    "num_ctx": 12288
+  },
+  "design": {
+    "model": "",
+    "vision_model": "qwen3-vl:8b",
+    "pruefen": true,
+    "browser": ""
+  },
+  "energie": {
+    "preis_kwh": null,
+    "einspeiseverguetung_kwh": null
+  },
+  "location": {
+    "city": "Berlin",
+    "lat": 52.52,
+    "lon": 13.405
+  },
+  "window": {
+    "fullscreen": false,
+    "width": 1440,
+    "height": 900
+  },
+  "programs": {
+    "browser": "msedge",
+    "edge": "msedge",
+    "editor": "notepad",
+    "notepad": "notepad",
+    "rechner": "calc",
+    "taschenrechner": "calc",
+    "explorer": "explorer",
+    "task manager": "taskmgr",
+    "einstellungen": "ms-settings:",
+    "spotify": "spotify:",
+    "steam": "steam://open/main",
+    "fivem": "fivem://"
+  },
+  "du": true,
+  "einrichtung": {
+    "fertig": false
+  },
+  "update": {
+    "repo": "",
+    "branch": "main",
+    "auto": true
+  }
+}

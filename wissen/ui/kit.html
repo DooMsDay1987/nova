@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Narco Nation – UI-Kit</title>
+<link rel="stylesheet" href="narco_ui.css">
+<style>
+  body { overflow: auto; }
+  .kit { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 28px; padding: 40px; align-items: start; }
+  .kit .nn-panel { width: 100%; max-height: none; }
+  .kit h2 { grid-column: 1 / -1; margin: 0; font: 700 34px var(--nn-head); text-transform: uppercase; letter-spacing: .04em; color: var(--nn-text); }
+  .kit h2 small { display: block; font: 400 15px var(--nn-font); text-transform: none; letter-spacing: 0; color: var(--nn-text2); margin-top: 6px; }
+  .farben { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .farben div { height: 54px; border-radius: 7px; border: 1px solid var(--nn-line); display: flex; align-items: flex-end; padding: 6px 8px; font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; }
+</style>
+</head>
+<body>
+<div class="kit">
+  <h2>Narco Nation · UI-Kit<small>Alle Bausteine aus narco_ui.css – Jarvis baut Menüs nur aus diesen Teilen.</small></h2>
+
+  <div class="nn-panel">
+    <div class="nn-head"><div class="nn-head__icon" data-icon="briefcase"></div><div class="nn-head__text"><div class="nn-eyebrow">Kopfzeile</div><h1 class="nn-title">Panel-Titel</h1><p class="nn-sub">Untertitel mit kurzer Erklärung.</p></div><button class="nn-close" data-icon="close"></button></div>
+    <div class="nn-body">
+      <div class="nn-section"><div class="nn-section__title">Farben</div>
+        <div class="farben"><div style="background:var(--nn-bg)">bg</div><div style="background:var(--nn-raised)">raised</div><div style="background:var(--nn-gold)">gold</div><div style="background:var(--nn-green)">green</div><div style="background:var(--nn-red)">red</div><div style="background:var(--nn-blue)">blue</div><div style="background:var(--nn-text2)">text2</div><div style="background:var(--nn-muted)">muted</div></div>
+      </div>
+      <div class="nn-section"><div class="nn-section__title">Buttons</div>
+        <div class="nn-row"><button class="nn-btn nn-btn--primary"><span data-icon="check"></span>Primär</button><button class="nn-btn">Normal</button><button class="nn-btn nn-btn--ghost">Ghost</button></div>
+        <div class="nn-row"><button class="nn-btn nn-btn--success">Annehmen</button><button class="nn-btn nn-btn--danger">Ablehnen</button><button class="nn-btn nn-btn--icon" data-icon="settings"></button><button class="nn-btn nn-btn--sm">Klein</button></div>
+      </div>
+    </div>
+    <div class="nn-foot nn-foot--split"><div class="nn-keys"><span><span class="nn-kbd">E</span>Auswählen</span><span><span class="nn-kbd">ESC</span>Schließen</span></div><button class="nn-btn nn-btn--primary">Bestätigen</button></div>
+  </div>
+
+  <div class="nn-panel">
+    <div class="nn-head"><div class="nn-head__text"><div class="nn-eyebrow">Formular</div><h1 class="nn-title">Eingaben</h1></div></div>
+    <div class="nn-body">
+      <div class="nn-field"><label class="nn-label">Name</label><input class="nn-input" placeholder="z. B. Tony Montana"><span class="nn-hint">Vor- und Nachname</span></div>
+      <div class="nn-field"><label class="nn-label">Fahrzeug</label><select class="nn-select"><option>Sultan RS</option><option>Kuruma</option></select></div>
+      <div class="nn-row"><div class="nn-qty"><button data-icon="minus"></button><input value="3" readonly><button data-icon="plus"></button></div><label class="nn-check"><input type="checkbox" checked>Anonym liefern</label></div>
+      <div class="nn-field"><label class="nn-label">Reinheit</label><input type="range" class="nn-range" value="70"></div>
+      <div class="nn-tabs"><button class="nn-tab is-active">Kaufen</button><button class="nn-tab">Verkaufen</button><button class="nn-tab">Lager</button></div>
+    </div>
+  </div>
+
+  <div class="nn-panel">
+    <div class="nn-head"><div class="nn-head__text"><div class="nn-eyebrow">Anzeige</div><h1 class="nn-title">Status</h1></div></div>
+    <div class="nn-body">
+      <div class="nn-stats"><div class="nn-stat"><span class="nn-stat__label">Kasse</span><span class="nn-stat__value nn-stat__value--green">48.200 $</span></div><div class="nn-stat"><span class="nn-stat__label">Mitglieder</span><span class="nn-stat__value">12</span></div><div class="nn-stat"><span class="nn-stat__label">Heat</span><span class="nn-stat__value nn-stat__value--red">Hoch</span></div></div>
+      <div class="nn-field"><div class="nn-row"><span class="nn-label">Produktion</span><span class="nn-spacer"></span><span class="nn-muted">64 %</span></div><div class="nn-progress" style="--p:64%"><div class="nn-progress__bar"></div></div></div>
+      <div class="nn-row"><span class="nn-badge nn-badge--gold">VIP</span><span class="nn-badge nn-badge--green">Aktiv</span><span class="nn-badge nn-badge--red">Gesucht</span><span class="nn-badge nn-badge--blue">Neu</span><span class="nn-badge">Standard</span></div>
+      <div class="nn-alert"><span data-icon="warning"></span>Polizei in der Nähe – Lieferung verzögert sich.</div>
+      <div class="nn-alert nn-alert--green"><span data-icon="check"></span>Ware ist angekommen.</div>
+    </div>
+  </div>
+
+  <div class="nn-panel">
+    <div class="nn-head"><div class="nn-head__text"><div class="nn-eyebrow">Auswahl</div><h1 class="nn-title">Liste &amp; Karten</h1></div></div>
+    <div class="nn-body">
+      <div class="nn-list">
+        <div class="nn-item is-active"><div class="nn-item__icon" data-icon="car"></div><div class="nn-item__text"><span class="nn-item__title">Sultan RS</span><span class="nn-item__meta">Garage Pillbox · 92 % Tank</span></div><div class="nn-item__end"><span class="nn-badge nn-badge--green">Draußen</span></div></div>
+        <div class="nn-item"><div class="nn-item__icon" data-icon="truck"></div><div class="nn-item__text"><span class="nn-item__title">Mule</span><span class="nn-item__meta">Lagerhalle Hafen</span></div><div class="nn-item__end"><span class="nn-money">18.000 $</span></div></div>
+      </div>
+      <div class="nn-grid">
+        <div class="nn-card is-active"><div class="nn-card__img" data-icon="leaf"></div><span class="nn-card__title">Samen</span><span class="nn-card__meta">x 24</span><span class="nn-money">60 $</span></div>
+        <div class="nn-card"><div class="nn-card__img" data-icon="flask"></div><span class="nn-card__title">Chemie</span><span class="nn-card__meta">x 6</span><span class="nn-money">300 $</span></div>
+        <div class="nn-card"><div class="nn-card__img" data-icon="pill"></div><span class="nn-card__title">Pillen</span><span class="nn-card__meta">x 40</span><span class="nn-money">25 $</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="narco_ui.js"></script>
+<script>nn.demo(() => { nn.toast("Erfolg: Ware übergeben.", "success", 60000); nn.toast("Nicht genug Schwarzgeld.", "error", 60000); });</script>
+</body>
+</html>

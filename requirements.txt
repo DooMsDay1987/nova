@@ -1,0 +1,24 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+httpx>=0.27
+psutil>=5.9
+numpy>=1.26
+sounddevice>=0.4.6
+faster-whisper>=1.0
+piper-tts>=1.2
+openwakeword>=0.6
+pywebview>=5.0
+python-kasa>=0.7
+tinytuya>=1.13
+# optional: besserer Text aus Webseiten für die Recherche
+trafilatura
+# Microsoft-Neuralstimmen (online) – Jarvis kann sie auch selbst nachinstallieren
+edge-tts
+miniaudio
+# Dateien lesen (PDF, Excel) – Nova installiert sie sonst beim ersten Gebrauch selbst
+pypdf
+openpyxl
+
+anthropic
+mcp
+truststore

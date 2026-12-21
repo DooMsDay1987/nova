@@ -1,0 +1,56 @@
+# Nova – was NIE auf GitHub gehört (Schlüssel, persönliche Daten, große Modelle)
+# Die Update-Funktion (updater.py) fasst diese Dateien beim Update ebenfalls nicht an.
+
+# Python / Umgebung
+.venv/
+__pycache__/
+*.pyc
+.update/
+*.update-tmp
+
+# API-Schlüssel und Zugangsdaten
+claude.json
+gemini.json
+groq.json
+github.json
+daikin.json
+tinytuya.json
+tuya-raw.json
+anker.json
+.env
+
+# Persönliche Einstellungen und Zustände
+config.json
+config.json.bak
+devices.json
+geraete.json
+snapshot.json
+verbrauch.json
+stimme.json
+tarif.json
+plugins.json
+ui_layout.json
+bewertungen.jsonl
+energie.db
+notizen.txt
+
+# Protokolle
+*.log
+update_log.txt
+gpu_test_log.txt
+setup/installation.json
+
+# Sicherungen
+*.bak
+*.bak-*
+
+# Nutzerdaten und große Dateien
+anhaenge/
+bilder/
+entwuerfe/
+verlauf/
+models/
+vendor/
+tests/ergebnisse/
+wissen/gelernt*
+wissen/cache/

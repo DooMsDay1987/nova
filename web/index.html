@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css?v=upd2">
+<script>try { var t = localStorage.getItem("jarvis.theme"); if (t === "hell" || t === "dunkel") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body data-state="idle">
+<div class="app">
+  <aside class="side" id="side" aria-label="Navigation">
+    <div class="brand"><svg class="mark" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="currentColor" stroke-width="1.6"/><circle class="ring" cx="13" cy="13" r="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2.5"/><circle class="core" cx="13" cy="13" r="2.6" fill="currentColor"/></svg><span id="brandName">Nova</span><button type="button" class="side-tog" id="sideTog" aria-controls="side" aria-expanded="true" aria-label="Seitenleiste schließen" title="Seitenleiste schließen (Strg+B)"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></svg></button></div>
+
+    <button type="button" class="new" id="newChat">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="nl">Neuer Chat</span>
+    </button>
+
+    <nav class="nav" aria-label="Bereiche">
+      <button type="button" data-view="chat" class="active" aria-current="page">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="nl">Chat</span></button>
+      <button type="button" data-view="library">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v16H4zM14 4l5 1.5-4 15-5-1.5"/></svg><span class="nl">Bibliothek</span></button>
+      <button type="button" data-view="plugins">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v4M15 3v4M7 7h10v5a5 5 0 0 1-10 0zM12 17v4"/></svg><span class="nl">Plugins</span></button>
+      <button type="button" data-view="home">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span class="nl">Smart Home</span></button>
+      <button type="button" id="navCode" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 10l2 2-2 2M12 14h4"/></svg><span class="nl">Letzter Code</span></button>
+    </nav>
+
+    <div class="recent" id="recentBox" hidden>
+      <div id="recent"></div>
+    </div>
+
+    <section class="sys" aria-label="System">
+      <h2>System</h2>
+      <div class="bar"><span>Prozessor</span><b id="cpuV">–</b><i><em id="cpuB"></em></i></div>
+      <div class="bar"><span>Arbeitsspeicher</span><b id="ramV">–</b><i><em id="ramB"></em></i></div>
+      <div class="bar" id="gpuRow" hidden><span>Grafikkarte</span><b id="gpuV">–</b><i><em id="gpuB"></em></i><small id="gpuM"></small></div>
+      <div class="bar"><span>Laufwerk C</span><b id="diskV">–</b><i><em id="diskB"></em></i></div>
+      <p class="wx" id="wx">Wetter wird geladen …</p>
+    </section>
+
+    <div class="me">
+      <span class="conn" id="connDot" aria-hidden="true"></span>
+      <div><b id="connText">Verbinde …</b><span id="modelName">Lokal</span></div>
+      <button type="button" class="me-gear" id="einstBtn" aria-label="Einstellungen" title="Einstellungen" aria-haspopup="dialog" aria-controls="einst">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.7 7.7 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.7 7.7 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.4z"/></svg>
+      </button>
+    </div>
+    <div class="grip" id="sideGrip" role="separator" aria-orientation="vertical" aria-label="Breite der Seitenleiste ändern" tabindex="0" title="Ziehen zum Ändern der Breite · Doppelklick: Standard"></div>
+  </aside>
+
+  <main class="main empty view" id="main" data-v="chat">
+    <header class="top">
+      <h1 class="title" id="title">Neuer Chat</h1>
+      <div class="top-r">
+        <div class="kap-wrap">
+          <button type="button" class="chip kap-btn" id="kapBtn" hidden aria-haspopup="true" aria-expanded="false" title="Angepinnte Kapitel">
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"/></svg><span id="kapAnz"></span>
+          </button>
+          <div class="kap-pop" id="kapPop" role="menu" aria-label="Kapitel" hidden></div>
+        </div>
+        <button type="button" class="chip" id="statusBtn" aria-expanded="false" aria-controls="panel">
+          <span class="dot" id="statusDot"></span><span id="statusText">Startet …</span>
+        </button>
+        <button type="button" class="vs-ib vs-toggle" id="vsToggle" aria-controls="vs" aria-pressed="false" aria-label="Vorschau einblenden" title="Vorschau">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M14.5 4.5v15"/></svg>
+          <span class="vs-anz" id="vsAnz" hidden></span>
+        </button>
+      </div>
+    </header>
+
+    <section class="start" id="start">
+      <svg class="mark big" width="44" height="44" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="currentColor" stroke-width="1.6"/><circle class="ring" cx="13" cy="13" r="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2.5"/><circle class="core" cx="13" cy="13" r="2.6" fill="currentColor"/></svg>
+      <h2 id="greet">Guten Tag</h2>
+    </section>
+
+    <section class="thread" id="thread" aria-live="polite">
+      <div class="msgs" id="msgs"></div>
+      <div class="msg bot typing" id="typing" hidden>
+        <svg class="mark" width="28" height="28" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="currentColor" stroke-width="1.6"/><circle class="ring" cx="13" cy="13" r="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 2.5"/><circle class="core" cx="13" cy="13" r="2.6" fill="currentColor"/></svg>
+        <div class="body"><span class="dots"><i></i><i></i><i></i></span></div>
+      </div>
+    </section>
+
+    <div class="dock">
+      <button type="button" class="nach-unten" id="nachUnten" aria-label="Zum Ende des Chats" title="Zum Ende des Chats" hidden>
+        <svg class="pf" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+        <span class="akt-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><g><circle class="d1" cx="3.5" cy="3.5" r="1.6"/><circle class="d2" cx="10.5" cy="3.5" r="1.6"/><circle class="d4" cx="3.5" cy="10.5" r="1.6"/><circle class="d3" cx="10.5" cy="10.5" r="1.6"/></g></svg></span>
+      </button>
+      <form class="composer" id="composer" autocomplete="off">
+        <label for="cmd" class="sr">Nachricht an Nova</label>
+        <ul class="anh-liste" id="anhListe" aria-label="Angehängte Dateien" hidden></ul>
+        <div class="field">
+          <span class="listen" aria-hidden="true"></span>
+          <textarea id="cmd" rows="1" placeholder="Wie kann ich helfen?"></textarea>
+        </div>
+        <div class="row">
+          <div class="left">
+            <button type="button" class="tool ico" id="anhBtn" aria-label="Menü: Dateien, Claude-Hilfe, Funktionen" aria-haspopup="menu" aria-expanded="false" title="Dateien, Claude-Hilfe, Funktionen">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+            <input type="file" id="anhDatei" multiple hidden accept=".zip,.txt,.md,.lua,.js,.ts,.json,.cfg,.log,.xml,.html,.css,.ini,.yml,.yaml,.toml,.py,.sql,.bat,.ps1,.csv,.tsv,.pdf,.docx,.pptx,.xlsx,.xlsm,.png,.jpg,.jpeg,.webp,.gif,.bmp,.srt,.conf">
+            <button type="button" class="tool ico" id="micBtn" aria-label="Sprechen – Nova schreibt live mit" title="Sprechen – Nova schreibt live mit">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+              <span id="micText" class="sr">Sprechen</span>
+            </button>
+            <button type="button" class="tool ico" id="voiceBtn" aria-pressed="true" title="Antworten vorlesen an/aus">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="M16 9l5 6M21 9l-5 6"/></svg>
+              <span id="voiceText" class="sr">Stimme an</span>
+            </button>
+            <div class="welle" id="diktatWelle" hidden aria-hidden="true"></div>
+            <button type="button" class="tool" id="stopBtn" hidden>
+              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+              Stopp
+            </button>
+          </div>
+          <div class="right">
+            <span class="model" id="modelChip" hidden></span>
+            <button type="button" class="diktat-stop" id="diktatStop" hidden aria-label="Aufnahme beenden" title="Aufnahme beenden">
+              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+            </button>
+            <button type="submit" class="send" aria-label="Senden">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="chips" id="chips">
+      <button type="button" data-say="Mach das Licht im Wohnzimmer an.">Licht steuern</button>
+      <button type="button" data-fill="Schreib mir ein FiveM-Script für ">FiveM-Script schreiben</button>
+      <button type="button" data-say="Wie wird das Wetter heute und morgen?">Wetter</button>
+      <button type="button" data-say="Wie ausgelastet ist mein PC gerade?">PC-Status</button>
+      <button type="button" data-fill="Stell einen Timer auf ">Timer stellen</button>
+    </div>
+
+    <div class="hintzeile" id="hintZeile">
+      <p class="hint" id="hint">Alles läuft lokal auf diesem PC.</p>
+      <button type="button" class="tok-btn" id="tokBtn" aria-haspopup="dialog" aria-expanded="false" title="Token-Verbrauch">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 12V6.5M12 12l4 2.3"/></svg>
+        <span id="tokZahl"></span>
+      </button>
+    </div>
+  </main>
+
+  <main class="page view" id="viewLibrary" data-v="library" hidden>
+    <div class="wrap">
+      <div class="phd">
+        <h1>Deine Bibliothek</h1>
+        <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-4.5-4.5"/></svg>
+          <span class="sr">Bibliothek durchsuchen</span><input id="libSearch" type="search" placeholder="Suchen"><span class="lib-kbd" aria-hidden="true"><kbd>Strg</kbd><kbd>F</kbd></span></label>
+      </div>
+      <div class="lib-kopf">
+      <div class="ptabs" role="tablist" aria-label="Bibliothek filtern" id="libTabs">
+        <button type="button" role="tab" data-tab="neu" aria-selected="true">Neueste</button>
+        <button type="button" role="tab" data-tab="artefakte" aria-selected="false">Artefakte</button>
+        <button type="button" role="tab" data-tab="chats" aria-selected="false">Chats</button>
+        <button type="button" role="tab" data-tab="entwuerfe" aria-selected="false">FiveM-Entwürfe</button>
+        <button type="button" role="tab" data-tab="notizen" aria-selected="false">Notizen</button>
+        <button type="button" role="tab" data-tab="gelernt" aria-selected="false">Gelernt</button>
+        <button type="button" role="tab" data-tab="projekte" aria-selected="false">Projekte</button>
+        <button type="button" role="tab" data-tab="archiv" aria-selected="false">Archiv</button>
+      </div>
+      <div class="neu-leiste" id="neuLeiste">
+        <button type="button" class="neu-dd" id="neuArt" aria-haspopup="menu" aria-expanded="false"><span id="neuArtText">Alle</span><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button type="button" class="neu-dd" id="neuStatus" aria-haspopup="menu" aria-expanded="false"><span id="neuStatusText">Aktive</span><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button type="button" class="neu-knopf" id="neuNeu" aria-haspopup="menu" aria-expanded="false">Neu</button>
+      </div>
+      </div>
+      <div id="libNeu" hidden>
+      <div class="art-zeile"><h2 class="sub">Etwas Neues erstellen</h2>
+      <!-- Werkzeugleiste nur unter „Artefakte“ (wie bei Claude: Typ, Ansicht, Sortieren, Neu) -->
+      <div class="art-leiste" id="artLeiste" hidden>
+        <button type="button" class="art-dd" id="artTyp" aria-haspopup="menu" aria-expanded="false"><span id="artTypText">Typ</span><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button type="button" class="art-dd" id="artZeit" aria-haspopup="menu" aria-expanded="false"><span id="artZeitText">Alle</span><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="art-ansicht" role="group" aria-label="Ansicht">
+          <button type="button" id="artRaster" aria-pressed="true" title="Raster"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+          <button type="button" id="artListe" aria-pressed="false" title="Liste"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg></button>
+        </div>
+        <button type="button" class="art-icon" id="artSort" aria-haspopup="menu" aria-expanded="false" title="Sortieren"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>
+        <button type="button" class="art-neu" id="artNeu" aria-haspopup="menu" aria-expanded="false">Neu<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
+      </div>
+      <div class="tiles art-tiles">
+        <button type="button" class="tile" style="--t:#1A4687;--i:#8DB9F5" data-new="dokument"><span><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></span>Dokumente</button>
+        <button type="button" class="tile" style="--t:#7A330E;--i:#F7A56C" data-new="folien"><span><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M4.5 4v10a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V4M12 15v3M8.5 21l3.5-3 3.5 3"/></svg></span>Folien</button>
+        <button type="button" class="tile" style="--t:#1A5A1E;--i:#86DB8E" data-new="tabelle"><span><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.5h16M4 14.5h16M10 4v16"/></svg></span>Tabelle</button>
+        <button type="button" class="tile" style="--t:#46299A;--i:#C7B6FF" data-new="design"><span><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg></span>Design</button>
+        <button type="button" class="tile" style="--t:#7A1C1C;--i:#F5A0A0" data-new="daten"><span><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="4.5" height="9" rx="1"/><rect x="9.75" y="4" width="4.5" height="16" rx="1"/><rect x="15.5" y="8" width="4.5" height="12" rx="1"/></svg></span>Daten</button>
+        <button type="button" class="tile" style="--t:#6B1646;--i:#F6A6D2" data-new="whiteboard"><span><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><rect x="10" y="10" width="10" height="10" rx="2.5"/></svg></span>Whiteboard</button>
+        <button type="button" class="tile tile-plus" id="artMehr" aria-label="Interaktive Plugins hinzufügen" data-tip="Interaktive Plugins hinzufügen"><span><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>
+      </div>
+      </div>
+      <div class="cards" id="cards"></div>
+      <p class="leer" id="libEmpty" hidden>Hier ist noch nichts. Deine Chats, Entwürfe und Notizen erscheinen automatisch.</p>
+    </div>
+  </main>
+
+  <!-- Artefakt-Ansicht (wie bei Claude): Kopfzeile mit Titel, ⋯-Menü, +, „Chat anzeigen“; Leiste mit Ändern/Teilen/Einklappen -->
+  <main class="view av" id="viewArtefakt" data-v="artefakt" hidden>
+    <div class="av-kopf">
+      <button type="button" class="av-zurueck" id="avZurueck" aria-label="Zurück zu den Artefakten" title="Zurück zu den Artefakten"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+      <h1 id="avTitel">Artefakt</h1>
+      <button type="button" class="av-ic" id="avMehr" aria-haspopup="menu" aria-expanded="false" aria-label="Weitere Aktionen"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></svg></button>
+      <button type="button" class="av-ic" id="avNeu" aria-haspopup="menu" aria-expanded="false" aria-label="Neues Artefakt" title="Neues Artefakt"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <span class="av-platz"></span>
+      <button type="button" class="av-txt" id="avChat"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10l6-6M15 4h5v5M10 14l-6 6M9 20H4v-5"/></svg>Chat anzeigen</button>
+    </div>
+    <div class="av-leiste" id="avLeiste">
+      <span class="av-platz"></span>
+      <button type="button" class="av-txt" id="avAendern" aria-haspopup="dialog" aria-expanded="false" title="Änderung wünschen"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><svg class="av-dd" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button type="button" class="av-txt" id="avTeilen" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Teilen</button>
+      <button type="button" class="av-ic" id="avEinklappen" aria-expanded="true" aria-label="Leiste einklappen" title="Leiste einklappen"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+    </div>
+    <div class="av-buehne"><iframe id="avFrame" title="Artefakt" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads"></iframe></div>
+    <button type="button" class="av-fab" id="avFab" aria-label="Chat anzeigen" title="Chat anzeigen"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/><circle cx="15.5" cy="15.5" r="3"/><path d="M17.7 17.7 20 20"/></svg></button>
+  </main>
+
+  <main class="page view" id="viewHome" data-v="home" hidden>
+    <div class="wrap">
+      <div class="phd">
+        <h1>Smart Home</h1>
+        <div class="hacts">
+          <button type="button" class="tool" id="layoutReset" hidden>Zurücksetzen</button>
+          <button type="button" class="tool" id="layoutBtn" aria-pressed="false" title="Kästen verschieben, Breite ändern, aus- und einblenden">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="17" height="7" rx="1.5"/></svg><span id="layoutBtnTxt">Anordnen</span></button>
+          <button type="button" class="tool" id="homeRefresh">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>Aktualisieren</button>
+        </div>
+      </div>
+      <div class="ptabs" role="tablist" aria-label="Smart Home" id="homeTabs">
+        <button type="button" role="tab" data-tab="uebersicht" aria-selected="true">Übersicht</button>
+        <button type="button" role="tab" data-tab="geraete" aria-selected="false">Geräte</button>
+        <button type="button" role="tab" data-tab="historie" aria-selected="false">Historie</button>
+      </div>
+      <p class="layout-hinweis" id="layoutHinweis" hidden>Kästen am Griff <b>⠿</b> ziehen oder mit den Pfeilen verschieben. Mit <b>½</b> stehen zwei Kästen nebeneinander, mit dem Auge blendest du einen Kasten aus. Klick auf „Fertig“, wenn alles passt.</p>
+      <div id="homeUebersicht" class="modul-grid" data-bereich="uebersicht">
+      <p class="hsum" id="homeSum">Lade Geräte …</p>
+      <section class="wk" id="wetterSec" aria-label="Wetter" data-modul="wetter" data-titel="Wetter">
+        <canvas class="wk-himmel" id="wetterCanvas" aria-hidden="true"></canvas>
+        <div class="wk-text" id="wetterText"><div class="wk-ort"><h2>Wetter</h2></div><p class="wk-lade">Lade Wetter …</p></div>
+      </section>
+      <section class="jetzt" id="jetztSec" aria-label="Leistung jetzt" data-modul="jetzt" data-titel="Leistung jetzt">
+        <div class="tk-kopf"><h2>Leistung jetzt</h2></div>
+        <div class="jz-grid" id="jetztGrid"></div>
+      </section>
+      <section class="sb" id="sbSec" aria-label="Solarbank" data-modul="solarbank" data-titel="Solarbank">
+        <div class="tk-kopf">
+          <h2>Solarbank</h2>
+          <span class="sb-stand" id="sbStand"></span>
+          <span class="tk-fill"></span>
+          <button type="button" class="tool" id="sbEdit" aria-expanded="false" aria-controls="sbForm"><span id="sbEditTxt">Verbinden</span></button>
+        </div>
+        <div class="sb-body" id="sbBody"></div>
+        <form class="tk-form sb-form" id="sbForm" hidden autocomplete="off">
+          <label><span>E-Mail (Anker-App)</span><span class="tk-in"><input id="sbMail" type="email" autocomplete="username" required></span></label>
+          <label><span>Passwort</span><span class="tk-in"><input id="sbPass" type="password" autocomplete="current-password"></span></label>
+          <label><span>Land</span><span class="tk-in"><select id="sbLand"><option value="DE">Deutschland</option><option value="AT">Österreich</option><option value="CH">Schweiz</option><option value="NL">Niederlande</option></select></span></label>
+          <div class="tk-fbtn"><button type="button" class="tool" id="sbAbmelden" hidden>Trennen</button><span class="tk-fill"></span><button type="button" class="tool" id="sbAbbr">Abbrechen</button><button type="submit" class="tool pri" id="sbOk">Verbinden</button></div>
+          <p class="tk-hinweis">Anmeldung mit deinem Anker-App-Konto über die Anker-Cloud (inoffizielle Schnittstelle „anker-solix-api“, wird beim ersten Verbinden von GitHub geladen). Das Passwort bleibt nur hier auf deinem PC in <code>anker.json</code>. Die App kannst du parallel weiter nutzen.</p>
+        </form>
+        <p class="kl-info fehler" id="sbFehler" role="alert" hidden></p>
+      </section>
+      <section class="tarif" id="tarifSec" aria-label="Tarifkosten" data-modul="tarif" data-titel="Tarifkosten">
+        <div class="tk-kopf">
+          <h2>Tarifkosten</h2>
+          <button type="button" class="tk-info" id="tarifInfo" aria-expanded="false" aria-controls="tarifErkl" aria-label="Erklärung zu den Tarifkosten">i</button>
+          <span class="tk-fill"></span>
+          <button type="button" class="tool" id="tarifEdit" aria-expanded="false" aria-controls="tarifForm">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span id="tarifEditTxt">Tarif</span></button>
+        </div>
+        <p class="tk-erkl" id="tarifErkl" hidden>Kosten = Strom aus dem Netz × Arbeitspreis, dazu anteilig der Grundpreis. Eigener Solarstrom kostet nichts und zählt nicht mit. Die Prozentzahl vergleicht mit dem gleichen Zeitraum davor bis zur gleichen Uhrzeit (gestern, letzte Woche, letzter Monat, letztes Abrechnungsjahr) – <b class="rot">rot</b> = mehr, <b class="gruen">grün</b> = weniger. „Teilweise“: Nova hat für diesen Zeitraum noch nicht von Anfang an aufgezeichnet.</p>
+        <form class="tk-form" id="tarifForm" hidden>
+          <label><span>Arbeitspreis</span><span class="tk-in"><input id="tfPreis" inputmode="decimal" placeholder="z. B. 32,5"><i>ct/kWh</i></span></label>
+          <label><span>Grundpreis</span><span class="tk-in"><input id="tfGrund" inputmode="decimal" placeholder="optional"><i>€/Monat</i></span></label>
+          <label><span>Einspeisevergütung</span><span class="tk-in"><input id="tfEinsp" inputmode="decimal" placeholder="optional"><i>ct/kWh</i></span></label>
+          <label><span>Abrechnungsbeginn</span><span class="tk-in"><input id="tfStart" type="date"></span></label>
+          <div class="tk-fbtn"><button type="button" class="tool" id="tfAbbr">Abbrechen</button><button type="submit" class="tool pri">Speichern</button></div>
+          <p class="tk-hinweis">Die Werte stehen auf deiner Stromrechnung. Ohne Abrechnungsbeginn rechnet Nova ab 1. Januar.</p>
+        </form>
+        <div class="tk-grid" id="tarifGrid"></div>
+      </section>
+      <section class="flow-card" id="flowCard" hidden aria-label="Leistungsfluss" data-modul="fluss" data-titel="Leistungsfluss">
+        <div class="fhead">
+          <h2>Leistungsfluss</h2>
+          <div class="fctl">
+            <div class="seg" role="tablist" aria-label="Gruppierung" id="flowGroup">
+              <button type="button" role="tab" data-tab="raum" aria-selected="true">Räume</button>
+              <button type="button" role="tab" data-tab="geraet" aria-selected="false">Geräte</button>
+            </div>
+            <div class="seg" role="tablist" aria-label="Darstellung" id="flowMode">
+              <button type="button" role="tab" data-tab="fluss" aria-selected="true">Fluss</button>
+              <button type="button" role="tab" data-tab="balken" aria-selected="false">Balken</button>
+            </div>
+          </div>
+        </div>
+        <div class="fbody" id="flowBody"></div>
+        <p class="fnote">Summe aller Geräte mit Strommessung – Geräte ohne Messung fehlen hier.</p>
+      </section>
+      <section class="kk" id="klimaKurzSec" aria-label="Klima" data-modul="klimakurz" data-titel="Klima">
+        <div class="tk-kopf"><h2>Klima</h2><span class="tk-fill"></span><button type="button" class="tool" id="klimaKurzMehr">Steuern</button></div>
+        <div class="kk-liste" id="klimaKurz"><p class="tk-leer">Lade …</p></div>
+      </section>
+      <section class="hw" id="hinweiseSec" aria-label="Hinweise" data-modul="hinweise" data-titel="Hinweise">
+        <div class="tk-kopf"><h2>Hinweise</h2></div>
+        <div class="kk-liste" id="hinweiseListe"><p class="tk-leer">Keine Hinweise – alles in Ordnung.</p></div>
+      </section>
+      <div class="raster-zellen" id="rasterZellen" aria-hidden="true"></div>
+      <div class="raster-platz" id="rasterPlatz" aria-hidden="true"></div>
+      <p class="leer" id="homeEmpty" hidden></p>
+      </div>
+      <section id="homeGeraete" hidden aria-label="Geräte">
+        <div class="gbar">
+          <button type="button" class="tool" id="allOff">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Alle Lichter aus</button>
+          <button type="button" class="tool" id="homeNames" title="Namen aus der Shelly-App bzw. den Geräten übernehmen">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><path d="M7.5 8h.01"/></svg>Namen übernehmen</button>
+        </div>
+        <p class="hnote" id="homeNote" role="status" hidden></p>
+        <div id="homeRooms" class="modul-grid" data-bereich="geraete">
+        <section class="klima" id="klimaSec" aria-label="Klimageräte" data-modul="klima" data-titel="Klimageräte">
+          <div class="tk-kopf">
+            <h2>Klima</h2><span class="kl-stand" id="klimaStand"></span><span class="tk-fill"></span>
+            <button type="button" class="tool" id="klimaRefresh" hidden title="Kostet 1 von 200 Daikin-Anfragen pro Tag">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.6M20 4v7h-7"/></svg>Aktualisieren</button>
+          </div>
+          <p class="kl-info" id="klimaInfo" role="status" hidden></p>
+          <div class="kl-grid" id="klimaGrid"></div>
+          <div class="kl-setup" id="klimaSetup" hidden>
+            <p class="kl-lead">Deine drei Daikin-Geräte laufen über die Onecta-Cloud. Einmal einrichten, dann steuert Nova sie direkt – etwa 5 Minuten.</p>
+            <ol class="kl-schritte">
+              <li><b>Entwicklerzugang anlegen.</b> Öffne das Daikin-Entwicklerportal und melde dich <b>mit derselben E-Mail wie in der Onecta-App</b> an.
+                <div class="kl-zeile"><button type="button" class="tool" id="klimaPortal">Entwicklerportal öffnen</button></div></li>
+              <li><b>App anlegen.</b> Oben rechts auf „My Apps“ → neue Anwendung. Wichtig, sonst verweigert das Portal das Speichern (Fehler 403): <b>Name nur in Kleinbuchstaben</b> (z. B. „jarvis“), <b>Beschreibung ausfüllen</b> (z. B. „steuerung zuhause“). Als <b>Redirect URI</b> genau das eintragen:
+                <div class="kl-zeile"><input class="kl-redirect" id="klimaRedirect" value="https://my.home-assistant.io/redirect/oauth" spellcheck="false" aria-label="Redirect URI"><button type="button" class="tool" id="klimaKopie">Kopieren</button></div>
+                <span class="kl-klein">Lokale Adressen (https://localhost …) lehnt das Portal oft ab. Die Adresse oben wird von Daikin akzeptiert – Nova braucht von dort nur den Code aus der Adresszeile. Hast du im Portal eine andere eingetragen, schreib sie hier ins Feld.</span>
+                Speichern – jetzt zeigt Daikin <b>Client ID</b> und <b>Client Secret</b>. Das Secret erscheint nur einmal, gleich hier eintragen:</li>
+              <li><b>Zugang eintragen.</b>
+                <div class="kl-felder">
+                  <label><span>Client ID</span><input id="klimaId" autocomplete="off" spellcheck="false"></label>
+                  <label><span>Client Secret</span><input id="klimaSecret" type="password" autocomplete="off" spellcheck="false"></label>
+                </div>
+                <div class="kl-zeile"><button type="button" class="tool pri" id="klimaLogin">Bei Daikin anmelden</button></div></li>
+              <li><b>Adresse einfügen.</b> Nach der Anmeldung leitet Daikin auf die Redirect-Seite weiter (bei der Adresse oben: eine Home-Assistant-Seite, die du ignorieren kannst). Kopiere die <b>komplette Adresse</b> aus der Adresszeile – sie enthält <code>?code=…</code>:
+                <div class="kl-felder"><label class="breit"><span>Adresse</span><input id="klimaCode" placeholder="https://my.home-assistant.io/redirect/oauth?code=…&state=…" autocomplete="off" spellcheck="false"></label></div>
+                <div class="kl-zeile"><button type="button" class="tool pri" id="klimaVerbinden">Verbinden</button></div></li>
+            </ol>
+          </div>
+          <p class="kl-fuss" id="klimaFuss" hidden></p>
+        </section>
+        </div>
+        <p class="leer" id="geraeteLeer" hidden>Noch keine Geräte eingerichtet. Starte geraete_einrichten.bat im Programmordner.</p>
+      </section>
+      <section id="histSec" hidden aria-label="Energie-Historie">
+        <div class="hctl">
+          <div class="seg" role="tablist" aria-label="Zeitraum" id="histZeit">
+            <button type="button" role="tab" data-tab="tag" aria-selected="true">Tag</button>
+            <button type="button" role="tab" data-tab="woche" aria-selected="false">Woche</button>
+            <button type="button" role="tab" data-tab="monat" aria-selected="false">Monat</button>
+            <button type="button" role="tab" data-tab="jahr" aria-selected="false">Jahr</button>
+          </div>
+          <div class="hnav">
+            <button type="button" class="x" id="histPrev" aria-label="Früher">‹</button>
+            <b id="histTitel">Heute</b>
+            <button type="button" class="x" id="histNext" aria-label="Später" disabled>›</button>
+          </div>
+        </div>
+        <div class="kpis" id="kpis"></div>
+        <div class="hcard">
+          <div class="hleg"><span><i style="background:#5B7FE0"></i>Verbrauch</span><span><i style="background:#E0A800"></i>Erzeugung</span><span class="unit">Angaben in kWh</span></div>
+          <div id="histChart"></div>
+        </div>
+        <h2 class="sub">Nach Geräten</h2>
+        <div class="bars" id="histGeraete"></div>
+        <p class="fnote" id="histNote"></p>
+      </section>
+    </div>
+  </main>
+
+  <main class="page view ip" id="viewIPlug" data-v="iplugins" hidden>
+    <div class="wrap ip-wrap">
+      <header class="ip-kopf">
+        <div class="ip-logo" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 40 40"><path style="fill:#7C6FD8;stroke:#2A2560;stroke-width:1.6" d="M9 11a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H19l-6 5v-5h-1a3 3 0 0 1-3-3z"/><rect style="fill:#EDEAFF;stroke:#2A2560;stroke-width:1.4" x="14" y="13" width="12" height="8" rx="1.6"/><circle style="fill:#2A2560" cx="18" cy="17" r="1.3"/><path style="stroke:#2A2560;stroke-width:1.4;stroke-linecap:round" d="M22 17h2.2"/><path style="fill:#fff;stroke:#2A2560;stroke-width:1.4;stroke-linejoin:round" d="M24 22l5 10 1.6-3.6L34 27z"/><path style="stroke:#9D9A90;stroke-width:1.4;stroke-linecap:round" d="M31 7.5l1.2-2.2M33.4 10l2.3-.9"/></svg></div>
+        <div><h1>Empfohlene interaktive Plugins</h1><p>Nutze deine Tools als Apps direkt in Nova.</p></div>
+      </header>
+      <div class="ip-leiste">
+        <label class="ip-suche"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+          <span class="sr">Plugins und Konnektoren durchsuchen</span><input id="ipSuche" type="search" placeholder="Plugins & Konnektoren durchsuchen" autocomplete="off"></label>
+        <button type="button" class="ip-knopf" id="ipFilter" aria-haspopup="menu" aria-expanded="false">Filter: <b id="ipFilterTxt">Alle</b><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button type="button" class="ip-knopf" id="ipNeu" aria-haspopup="menu" aria-expanded="false"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Hinzufügen<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
+      <div class="ip-liste" id="ipListe" role="list"></div>
+      <p class="ip-leer" id="ipLeer" hidden>Nichts gefunden.</p>
+      <div class="ip-fuss">
+        <span>Entdecke weitere Konnektoren mit Benutzeroberfläche im Chat</span>
+        <div class="ip-fuss-r"><span class="ip-mini" aria-hidden="true"><span class="m1"><svg width="16" height="16" viewBox="0 0 16 16"><path style="fill:#fff" d="M3 2h3v4.6h4V2h3v12h-3V9.4H6V14H3z"/></svg></span><span class="m2"><svg width="18" height="18" viewBox="0 0 18 18"><path style="fill:none;stroke:#FF5CA8;stroke-width:1.7;stroke-linejoin:round" d="M9 2.5l5.6 3.25v6.5L9 15.5l-5.6-3.25v-6.5z"/><path style="fill:none;stroke:#FF5CA8;stroke-width:1.6;stroke-linecap:round" d="M7 6.5v5M11 6.5v5M7 9h4"/></svg></span><span class="m3"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8" style="fill:#2D6BF0"/><path style="fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round" d="M6 13l3-8 3 8M7.2 10h3.6"/></svg></span></span><button type="button" class="ip-alle" id="ipAlle">Alle anzeigen</button></div>
+      </div>
+    </div>
+  </main>
+  <main class="page view" id="viewPlugins" data-v="plugins" hidden>
+    <div class="wrap">
+      <div class="phd">
+        <h1>Plugins</h1>
+        <button type="button" class="add" id="addSkill">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Eigenes Muster hinzufügen</button>
+      </div>
+      <div class="pbar">
+        <label class="search grow"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-4.5-4.5"/></svg>
+          <span class="sr">Plugins durchsuchen</span><input id="plugSearch" type="search" placeholder="Suchen"></label>
+        <div class="seg" role="tablist" aria-label="Plugins filtern" id="plugTabs">
+          <button type="button" role="tab" data-tab="alle" aria-selected="true">Alle</button>
+          <button type="button" role="tab" data-tab="module" aria-selected="false">Module</button>
+          <button type="button" role="tab" data-tab="skills" aria-selected="false">Skills</button>
+          <button type="button" role="tab" data-tab="stimme" aria-selected="false">Stimme</button>
+          <button type="button" role="tab" data-tab="bilder" aria-selected="false">Bilder</button>
+        </div>
+      </div>
+      <section id="modSec">
+        <h2 class="sub">Module</h2>
+        <div class="plist" id="modList"></div>
+      </section>
+      <section id="stimmeSec" hidden aria-label="Stimme">
+        <div class="st-kopf">
+          <div class="st-aktiv"><span class="st-lab">Aktive Stimme</span><b id="stimmeAktiv">–</b></div>
+          <label class="st-tempo"><span>Tempo</span><input type="range" id="stimmeTempo" min="0.7" max="1.5" step="0.05" value="1"><output id="stimmeTempoV">1,00×</output></label>
+          <div class="seg" role="tablist" aria-label="Stimmen filtern" id="stimmeFilter">
+            <button type="button" role="tab" data-tab="w" aria-selected="true">Weiblich</button>
+            <button type="button" role="tab" data-tab="m" aria-selected="false">Männlich</button>
+            <button type="button" role="tab" data-tab="alle" aria-selected="false">Alle</button>
+          </div>
+        </div>
+        <p class="kl-info" id="stimmeInfo" role="status" hidden></p>
+        <h2 class="sub">Microsoft <span>– sehr natürlich, braucht Internet</span></h2>
+        <p class="st-hinweis">Jeder Satz, den Nova spricht, wird dafür an Microsoft geschickt. Ohne Internet spricht Nova automatisch mit der gewählten lokalen Stimme weiter.</p>
+        <div class="st-install" id="stimmeInstall" hidden>
+          <span>Für die Microsoft-Stimmen fehlt noch ein kleines Paket (edge-tts).</span>
+          <button type="button" class="tool pri" id="stimmeInstallBtn">Jetzt installieren</button>
+        </div>
+        <div class="st-grid" id="stimmeEdge"></div>
+        <h2 class="sub">Lokal <span>– läuft ohne Internet, auch als Ersatz</span></h2>
+        <div class="st-grid" id="stimmePiper"></div>
+      </section>
+      <section id="bilderSec" hidden aria-label="Bilder">
+        <div class="st-kopf bk" id="bildKopf"></div>
+        <p class="kl-info fehler" id="bildFehler" role="alert" hidden></p>
+        <h2 class="sub" id="bildGalTitel" hidden>Gemalte Bilder</h2>
+        <div class="gal" id="bildGalerie"></div>
+      </section>
+      <section id="skillSec">
+        <h2 class="sub">Skills <span>– deine FiveM-Muster, aus denen Nova Scripts baut</span></h2>
+        <div class="plist" id="skillList"></div>
+      </section>
+    </div>
+  </main>
+
+  <aside class="vs" id="vs" hidden aria-label="Vorschau">
+    <div class="vs-grip" id="vsGrip" role="separator" aria-orientation="vertical" aria-label="Breite der Vorschau ändern" tabindex="0" title="Ziehen zum Ändern der Breite · Doppelklick: Standard"></div>
+    <div class="vs-kopf">
+      <div class="vs-tabs" id="vsTabs" role="tablist" aria-label="Geöffnete Dateien"></div>
+      <button type="button" class="vs-ib" id="vsListe" aria-haspopup="menu" aria-expanded="false" aria-label="Alle geöffneten Dateien" title="Alle Tabs">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button type="button" class="vs-ib" id="vsPlus" aria-haspopup="menu" aria-expanded="false" aria-label="Datei öffnen" title="Datei öffnen">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" class="vs-ib" id="vsMax" aria-pressed="false" aria-label="Vorschau vergrößern" title="Vergrößern">
+        <svg class="i-max" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>
+        <svg class="i-min" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg></button>
+    </div>
+    <div class="vs-bar" id="vsBar">
+      <span class="vs-typ" id="vsTyp"></span>
+      <div class="vs-modus" id="vsModus" role="tablist" aria-label="Ansicht" hidden>
+        <button type="button" role="tab" data-modus="vorschau" aria-selected="true">Vorschau</button>
+        <button type="button" role="tab" data-modus="code" aria-selected="false">Code</button>
+      </div>
+      <span class="vs-fill"></span>
+      <button type="button" class="vs-zoom" id="vsZoom" aria-haspopup="menu" aria-expanded="false" aria-label="Zoom">
+        <span id="vsZoomV">100 %</span><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="vs-dl">
+        <button type="button" id="vsDl">Herunterladen</button>
+        <button type="button" id="vsDlMenu" aria-haspopup="menu" aria-expanded="false" aria-label="Weitere Download-Optionen">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
+    </div>
+    <div class="vs-body" id="vsBody" tabindex="-1"></div>
+    <div class="vs-leer" id="vsLeer" hidden>
+      <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M15 3v3h3M9 12h6M9 16h4"/></svg>
+      <b>Keine Datei geöffnet</b>
+      <p>Öffne einen FiveM-Entwurf oder klicke bei einem Code im Chat auf „Vorschau“.</p>
+      <button type="button" class="vs-leer-btn" id="vsLeerOeffnen">Datei öffnen</button>
+    </div>
+  </aside>
+
+  <div class="assi" id="assi" hidden role="dialog" aria-modal="true" aria-labelledby="aTitel">
+    <div class="abox">
+      <div class="akopf">
+        <span class="amark" aria-hidden="true"></span>
+        <ol class="aschritte" id="aSchritte" aria-label="Fortschritt"></ol>
+        <button type="button" class="aueber" id="aUeber">Überspringen</button>
+      </div>
+      <div class="ainhalt" id="aInhalt"></div>
+      <div class="afuss">
+        <button type="button" class="tool" id="aZurueck">Zurück</button>
+        <span class="afill"></span>
+        <button type="button" class="tool" id="aSpaeter" hidden>Diesen Schritt überspringen</button>
+        <button type="button" class="tool pri" id="aWeiter">Weiter</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal einst" id="einst" hidden>
+    <div class="ebox" role="dialog" aria-modal="true" aria-labelledby="eTitel">
+      <nav class="enav" aria-label="Einstellungsbereiche">
+        <h2 id="eTitel">Einstellungen</h2>
+        <button type="button" data-sek="allgemein"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>Allgemein</button>
+        <button type="button" data-sek="ki"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M18.5 15.5l.8 2 2 .7-2 .8-.8 2-.7-2-2-.8 2-.7z"/></svg>KI-Modelle</button>
+        <button type="button" data-sek="gpu"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="9" cy="12" r="2.5"/><circle cx="15.5" cy="12" r="2.5"/><path d="M5 17.5v2M8 17.5v2M11 17.5v2"/></svg>Grafikkarte</button>
+        <button type="button" data-sek="sprache"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>Sprache &amp; Stimme</button>
+        <button type="button" data-sek="lernen"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5 12 4l9 4.5-9 4.5z"/><path d="M7 10.5V15c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-4.5M21 8.5V14"/></svg>Lernen &amp; Hinweise</button>
+        <button type="button" data-sek="system"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>System</button>
+      </nav>
+      <section class="einhalt" aria-labelledby="eSekTitel">
+        <div class="ekopf"><h3 id="eSekTitel">Allgemein</h3><button type="button" class="x" id="einstZu" aria-label="Einstellungen schließen">✕</button></div>
+        <div class="ebody" id="eBody"><p class="e-lade">Lade Einstellungen …</p></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="modal" id="modal" hidden>
+    <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+      <div class="mhead"><h2 id="mTitle">Entwurf</h2>
+        <div class="acts2"><button type="button" class="tool" id="mToChat">Im Chat besprechen</button>
+        <button type="button" class="x" id="mClose" aria-label="Schließen">✕</button></div></div>
+      <div id="mBody"></div>
+    </div>
+  </div>
+
+  <aside class="panel" id="panel" hidden aria-label="Module und Protokoll">
+    <div class="phead"><h2>Module</h2><button type="button" class="x" id="panelClose" aria-label="Schließen">✕</button></div>
+    <ul class="mods" id="mods"></ul>
+    <h2>Protokoll</h2>
+    <div class="log" id="log"></div>
+  </aside>
+</div>
+<script src="/static/app.js?v=upd2"></script>
+</body>
+</html>
