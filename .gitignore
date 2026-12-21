@@ -54,3 +54,6 @@ vendor/
 tests/ergebnisse/
 wissen/gelernt*
 wissen/cache/
+
+# Nur fuer den Entwickler: Versionen veroeffentlichen, install.exe bauen
+dev/
