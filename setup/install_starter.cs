@@ -9,8 +9,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Nova Einrichtung")]
 [assembly: AssemblyProduct("Nova")]
 [assembly: AssemblyDescription("Installiert Nova, den lokalen KI-Assistenten")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+// AssemblyVersion/FileVersion kommen aus der Datei VERSION (baut setup\baue_exe.ps1 als version.cs dazu)
 
 static class NovaStart
 {

@@ -5991,7 +5991,8 @@
     const boxO = el("div", "e-inline"); boxO.append(neuO, eKnopf("Freigeben", "e-klein", dazu));
     gD.appendChild(eZeile("Ordner freigeben", "", boxO, "eNeuOrdner"));
     const g3 = eGruppe("Dateien");
-    g3.append(eZeile("Programmordner", y.ordner, eKnopf("Öffnen", "e-klein", () => send({ type: "jarvis_ordner" }))),
+    g3.append(eZeile("Nova-Version", "", el("span", "e-wert", (einst.update && einst.update.version) || "unbekannt")),
+      eZeile("Programmordner", y.ordner, eKnopf("Öffnen", "e-klein", () => send({ type: "jarvis_ordner" }))),
       eZeile("Python", y.python, null));
     body.append(g1, eUpdate(), gD, g2, g3);
   }
@@ -5999,6 +6000,7 @@
   // ---- Updates über GitHub (unter System)
   let updStatus = null;    // {phase, text}, solange ein Update / Neustart läuft
   let updSicher = false;   // erster Klick auf „Update installieren“ fragt nach
+  const updOhneVersion = (t) => String(t || "").replace(/^Version \d+\.\d+\.\d+:\s*/, "");
   const updDatum = (iso) => {
     if (!iso) return "";
     const d = new Date(iso);
@@ -6013,16 +6015,21 @@
     let art = "", titel = "Noch nicht geprüft", zeile = "";
     if (laeuft) { art = "laeuft"; titel = (updStatus && updStatus.text) || u.phase || "Update läuft …"; zeile = "Bitte Nova nicht schließen."; }
     else if (l && !l.ok) { art = "fehler"; titel = "Prüfen fehlgeschlagen"; zeile = l.text || ""; }
-    else if (l && l.verfuegbar) { art = "neu"; titel = l.text || "Update verfügbar"; zeile = l.neu ? `Neuester Stand: ${l.neu.sha.slice(0, 7)} vom ${updDatum(l.neu.datum)}` : ""; }
+    else if (l && l.verfuegbar) { art = "neu"; titel = l.text || "Update verfügbar"; zeile = l.neu ? `Neuester Stand: ${l.neu.version ? "Version " + l.neu.version : l.neu.sha.slice(0, 7)} vom ${updDatum(l.neu.datum)}` : ""; }
     else if (l) { art = "ok"; titel = l.text || "Nova ist auf dem neuesten Stand."; zeile = `Geprüft: ${updDatum(l.zeit)}`; }
     const karte = el("div", "e-status upd " + art); karte.setAttribute("role", "status"); karte.setAttribute("aria-live", "polite");
     karte.append(el("span", "e-punkt"), el("b", "", titel));
     if (zeile) karte.appendChild(el("span", "e-s", zeile));
-    karte.appendChild(el("span", "e-s", st0.sha ? `Installiert: ${st0.sha.slice(0, 7)}${st0.nachricht ? ` – ${st0.nachricht}` : ""}${st0.installiert ? ` (seit ${updDatum(st0.installiert)})` : ""}`
+    const stText = updOhneVersion(st0.nachricht);
+    karte.appendChild(el("span", "e-s", st0.sha || u.version
+      ? `Installiert: ${u.version ? "Version " + u.version : st0.sha.slice(0, 7)}${stText ? ` – ${stText}` : ""}${st0.installiert ? ` (seit ${updDatum(st0.installiert)})` : ""}`
       : "Installierter Stand: unbekannt (noch kein Update über GitHub)"));
     if (l && l.verfuegbar && !laeuft && (l.aenderungen || []).length) {
       const ul = el("ul", "upd-liste"); ul.setAttribute("aria-label", "Änderungen im Update");
-      l.aenderungen.slice(0, 8).forEach((a) => { const li = el("li"); li.append(el("code", "", a.sha), el("span", "", a.text || "(ohne Beschreibung)")); ul.appendChild(li); });
+      l.aenderungen.slice(0, 8).forEach((a) => {
+        const m = /^Version (\d+\.\d+\.\d+):\s*(.*)$/.exec(a.text || "");
+        const li = el("li"); li.append(el("code", "", m ? m[1] : a.sha), el("span", "", (m ? m[2] : a.text) || "(ohne Beschreibung)")); ul.appendChild(li);
+      });
       if (l.aenderungen.length > 8) ul.appendChild(el("li", "upd-mehr", `… und ${l.aenderungen.length - 8} weitere`));
       karte.appendChild(ul);
     }

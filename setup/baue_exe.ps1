@@ -9,6 +9,12 @@ Write-Host ''
 Write-Host '  ===  install.exe bauen  ===' -ForegroundColor Cyan
 Write-Host ''
 
+$vDatei = Join-Path $wurzel 'VERSION'
+if (-not (Test-Path -LiteralPath $vDatei)) { throw 'Die Datei VERSION fehlt im Nova-Ordner.' }
+$version = ([IO.File]::ReadAllText($vDatei)).Trim()
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw ('In VERSION steht keine gueltige Versionsnummer: ' + $version) }
+Write-Host ('  Version ' + $version)
+
 $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) { $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
 if (-not (Test-Path -LiteralPath $csc)) { throw 'Der C#-Compiler von .NET 4 wurde nicht gefunden (ist in jedem Windows 10/11 enthalten).' }
@@ -31,7 +37,7 @@ foreach ($d in Get-ChildItem -LiteralPath $wurzel -Recurse -File -Force) {
     $teile = $rel -split '\\'
     if ($teile.Count -gt 1 -and @($teile[0..($teile.Count - 2)] | Where-Object { $ordnerAus -contains $_ }).Count) { continue }
     if ($dateiAus -contains $d.Name) { continue }
-    if ($endungen -notcontains $d.Extension.ToLower()) { continue }
+    if ($endungen -notcontains $d.Extension.ToLower() -and $d.Name -ne 'VERSION') { continue }
     if ($teile[0] -eq 'wissen' -and $d.Name.StartsWith('_')) { continue }   # persoenliche Wissensdateien
     if ($teile[0] -eq 'setup' -and $d.Extension -eq '.log') { continue }
     $liste += , @($d.FullName, $rel)
@@ -52,6 +58,10 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Jarvis-Setup.ps1') -Destination
 Copy-Item -LiteralPath (Join-Path $wurzel 'web\jarvis.ico') -Destination $bau
 
 # ---- Startprogramm uebersetzen; Setup, ZIP und Symbol stecken als Ressourcen darin
+$versionCs = Join-Path $bau 'version.cs'
+[IO.File]::WriteAllText($versionCs, ('[assembly: System.Reflection.AssemblyVersion("' + $version + '.0")]' + "`r`n" +
+    '[assembly: System.Reflection.AssemblyFileVersion("' + $version + '.0")]' + "`r`n" +
+    '[assembly: System.Reflection.AssemblyInformationalVersion("' + $version + '")]' + "`r`n"), (New-Object Text.UTF8Encoding($false)))
 # (erst in den Bau-Ordner, dann verschieben - so stoeren Leerzeichen im Zielpfad nicht)
 $bauZiel = Join-Path $bau 'install.exe'
 if (Test-Path -LiteralPath $ziel) { Remove-Item -LiteralPath $ziel -Force }
@@ -64,7 +74,7 @@ $argumente = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu',
     ('/resource:' + (Join-Path $bau 'Jarvis-Setup.ps1') + ',Jarvis-Setup.ps1'),
     ('/resource:' + (Join-Path $bau 'jarvis.ico') + ',jarvis.ico'),
     '/reference:System.Windows.Forms.dll',
-    (Join-Path $PSScriptRoot 'install_starter.cs'))
+    (Join-Path $PSScriptRoot 'install_starter.cs'), $versionCs)
 $ErrorActionPreference = 'Continue'   # Compiler-Meldungen sollen nicht als PowerShell-Fehler abbrechen
 $ausgabe = & $csc @argumente 2>&1
 $cscCode = $LASTEXITCODE
@@ -78,7 +88,7 @@ Remove-Item -LiteralPath $bau -Recurse -Force -ErrorAction SilentlyContinue
 
 $mb = (Get-Item -LiteralPath $ziel).Length / 1MB
 Write-Host ''
-Write-Host ('  Fertig: {0}  ({1:N1} MB)' -f $ziel, $mb) -ForegroundColor Green
+Write-Host ('  Fertig: {0}  (Version {1}, {2:N1} MB)' -f $ziel, $version, $mb) -ForegroundColor Green
 Write-Host '  Diese eine Datei reicht - Doppelklick, und das Setup-Fenster erscheint.'
 Write-Host '  Nova aktualisiert sich danach selbst ueber GitHub.'
 Write-Host ''

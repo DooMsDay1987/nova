@@ -4,7 +4,7 @@
 # Verknuepfungen und einen Eintrag unter "Apps" zum Deinstallieren.
 
 $ErrorActionPreference = 'Stop'
-$VERSION    = '1.0'
+$VERSION    = '1.0.0'   # wird unten aus der Datei VERSION gelesen
 $PYTHON_URL = 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe'
 $OLLAMA_URL = 'https://ollama.com/download/OllamaSetup.exe'
 $UNINST_KEY = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Nova'
@@ -46,6 +46,21 @@ if (Test-Path -LiteralPath (Join-Path $hier 'jarvis.zip')) {
         "(Rechtsklick > Alle extrahieren) und dann Jarvis-Setup.cmd im entpackten Ordner starten.") 'Warning')
     exit 1
 }
+# Versionsnummer aus der Datei VERSION (im Ordner oder im ZIP der install.exe)
+try {
+    $vText = $null
+    if ($OrdnerQuelle -and (Test-Path -LiteralPath (Join-Path $OrdnerQuelle 'VERSION'))) {
+        $vText = [IO.File]::ReadAllText((Join-Path $OrdnerQuelle 'VERSION'))
+    } elseif ($ZipQuelle) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zv = [IO.Compression.ZipFile]::OpenRead($ZipQuelle)
+        try {
+            $e = $zv.Entries | Where-Object { $_.FullName -match '^([^/]+/)?VERSION$' } | Select-Object -First 1
+            if ($e) { $r = New-Object IO.StreamReader($e.Open()); $vText = $r.ReadToEnd(); $r.Close() }
+        } finally { $zv.Dispose() }
+    }
+    if ($vText -and $vText.Trim() -match '^\d+\.\d+\.\d+$') { $VERSION = $vText.Trim() }
+} catch { }
 $iconPfad = $null
 foreach ($k in @((Join-Path $hier 'jarvis.ico'), $(if ($OrdnerQuelle) { Join-Path $OrdnerQuelle 'web\jarvis.ico' }))) {
     if ($k -and (Test-Path -LiteralPath $k)) { $iconPfad = $k; break }
@@ -541,7 +556,7 @@ if ($iconPfad) {
     } catch { }
 }
 [void](Text 'Nova' 88 14 400 32 $kopf $TEXT $F_TITEL)
-[void](Text 'Dein lokaler Assistent – Einrichtung' 90 47 400 22 $kopf $GRAU)
+[void](Text ('Dein lokaler Assistent – Version ' + $VERSION) 90 47 400 22 $kopf $GRAU)
 $l1 = Neu 'Panel' 0 84 680 1 $form; $l1.BackColor = $LINIE
 
 # Fuss

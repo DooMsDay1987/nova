@@ -44,6 +44,17 @@ class UpdateFehler(RuntimeError):
     pass
 
 
+VERSION_MUSTER = re.compile(r"^\d+\.\d+\.\d+$")
+
+
+def version_aus(text):
+    """Inhalt einer VERSION-Datei → "1.0.2" (oder None, wenn es keine gültige Versionsnummer ist)."""
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", "replace")
+    t = (text or "").strip().lstrip("\ufeff").strip()
+    return t if VERSION_MUSTER.match(t) else None
+
+
 def repo_normalisieren(text):
     """„besitzer/name“, „https://github.com/besitzer/name(.git)“ oder „git@github.com:besitzer/name.git“ → „besitzer/name“."""
     t = (text or "").strip()
@@ -157,10 +168,32 @@ class Updater:
         tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(tmp, self.stand_datei)
 
+    def version(self):
+        """Installierte Nova-Version (aus der Datei VERSION im Nova-Ordner)."""
+        try:
+            return version_aus((self.base / "VERSION").read_text(encoding="utf-8"))
+        except OSError:
+            return None
+
+    def _apps_eintrag(self):
+        """Versionsnummer im Windows-Eintrag unter Einstellungen > Apps nachziehen (nur für diese Installation)."""
+        v = self.version()
+        if sys.platform != "win32" or not v:
+            return
+        try:
+            import winreg
+            pfad = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Nova"
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, pfad, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+                ort = str(winreg.QueryValueEx(k, "InstallLocation")[0]).rstrip("\\/")
+                if os.path.normcase(os.path.abspath(ort)) == os.path.normcase(str(self.base.resolve())):
+                    winreg.SetValueEx(k, "DisplayVersion", 0, winreg.REG_SZ, v)
+        except OSError:
+            pass
+
     def zustand(self):
         s = self.stand()
         sich = s.get("sicherung")
-        return {"repo": self.repo, "standard": STANDARD_REPO, "branch": self.zweig, "auto": self.auto,
+        return {"version": self.version(), "repo": self.repo, "standard": STANDARD_REPO, "branch": self.zweig, "auto": self.auto,
                 "token": self.hat_token(), "stand": {k: s.get(k) for k in ("sha", "datum", "nachricht", "installiert", "repo")},
                 "ruecknahme": bool(sich and (self.ordner / "sicherung" / sich).is_dir()),
                 "letzte": self.letzte, "laeuft": self.laeuft, "phase": self.phase}
@@ -201,6 +234,15 @@ class Updater:
             raise UpdateFehler(self._fehler(r, self.repo))
         return r.json()
 
+    async def _version_holen(self, c, repo, sha):
+        """Versionsnummer eines Stands auf GitHub (Datei VERSION) – None, wenn es sie (noch) nicht gibt."""
+        try:
+            r = await c.get(f"{API}/repos/{repo}/contents/VERSION", params={"ref": sha},
+                            headers={**self._kopf(), "Accept": "application/vnd.github.raw"})
+            return version_aus(r.text) if r.status_code == 200 else None
+        except httpx.HTTPError:
+            return None
+
     async def pruefen(self):
         """Fragt GitHub nach dem neuesten Stand. Gibt ein dict für die Anzeige zurück (auch bei Fehlern)."""
         repo, zweig = self.repo, self.zweig
@@ -214,12 +256,16 @@ class Updater:
                 sha = d["sha"]
                 neu = {"sha": sha, "datum": d["commit"]["committer"]["date"],
                        "nachricht": (d["commit"]["message"] or "").strip().splitlines()[0][:200] if d["commit"]["message"] else ""}
+                neu["version"] = await self._version_holen(c, repo, sha)
+                lokal = self.version()
+                was = f"Update auf Version {neu['version']}" if neu["version"] else "Update"
                 s = self.stand()
                 alt = s.get("sha") if s.get("repo") == repo else None
                 ergebnis = {"ok": True, "zeit": jetzt, "repo": repo, "branch": zweig, "neu": neu, "aenderungen": [],
                             "dateien": None, "bekannt": bool(alt)}
                 if alt == sha:
-                    ergebnis.update(verfuegbar=False, text="Nova ist auf dem neuesten Stand.")
+                    ergebnis.update(verfuegbar=False, text=f"Nova {lokal} ist auf dem neuesten Stand." if lokal
+                                    else "Nova ist auf dem neuesten Stand.")
                 elif alt:
                     try:
                         v = await self._get(c, f"/repos/{repo}/compare/{alt}...{sha}")
@@ -232,12 +278,13 @@ class Updater:
                                                    for x in reversed(v.get("commits", [])[-30:])]
                         ergebnis["dateien"] = len(v.get("files", []))
                         n = v.get("ahead_by", len(ergebnis["aenderungen"]))
-                        ergebnis.update(verfuegbar=True, text=f"Update verfügbar: {n} Änderung{'en' if n != 1 else ''}.")
+                        ergebnis.update(verfuegbar=True, text=f"{was} verfügbar ({n} Änderung{'en' if n != 1 else ''}).")
                     except UpdateFehler:   # alter Stand auf GitHub nicht mehr da (z. B. Force-Push)
-                        ergebnis.update(verfuegbar=True, text="Update verfügbar.")
+                        ergebnis.update(verfuegbar=True, text=f"{was} verfügbar.")
                 else:
-                    ergebnis.update(verfuegbar=True, text="Neuester Stand auf GitHub gefunden – dein installierter Stand ist "
-                                    "noch unbekannt. Das erste Update gleicht Nova mit GitHub ab (mit Sicherung).")
+                    ergebnis.update(verfuegbar=True, text=(f"Version {neu['version']}" if neu["version"] else "Neuester Stand") +
+                                    " auf GitHub gefunden – dein installierter Stand ist noch unbekannt. "
+                                    "Das erste Update gleicht Nova mit GitHub ab (mit Sicherung).")
         except UpdateFehler as e:
             ergebnis = {"ok": False, "zeit": jetzt, "text": str(e)}
         except (httpx.HTTPError, KeyError, ValueError, TypeError) as e:
@@ -433,9 +480,11 @@ class Updater:
                 await melden(self.phase)
                 ok, fehl = await asyncio.to_thread(self._pip)
                 pip_text = "" if ok else f" Achtung: Pakete konnten nicht installiert werden ({fehl})."
-            self.letzte = {**p, "verfuegbar": False, "text": "Nova ist auf dem neuesten Stand."}
-            await self.log(f"Update installiert: {self.repo}@{sha[:7]} – {len(ers_l)} ersetzt, {len(neu_l)} neu")
-            return True, (f"Update installiert ({len(ers_l)} Datei{'en' if len(ers_l) != 1 else ''} ersetzt, {len(neu_l)} neu)."
+            v = self.version()
+            await asyncio.to_thread(self._apps_eintrag)
+            self.letzte = {**p, "verfuegbar": False, "text": f"Nova {v} ist auf dem neuesten Stand." if v else "Nova ist auf dem neuesten Stand."}
+            await self.log(f"Update installiert: {f'Version {v}, ' if v else ''}{self.repo}@{sha[:7]} – {len(ers_l)} ersetzt, {len(neu_l)} neu")
+            return True, (f"{f'Version {v}' if v else 'Update'} installiert ({len(ers_l)} Datei{'en' if len(ers_l) != 1 else ''} ersetzt, {len(neu_l)} neu)."
                           + pip_text)
         finally:
             self.laeuft = False
@@ -460,8 +509,11 @@ class Updater:
                                    "ausgelassen": s.get("sha")})   # nicht gleich wieder automatisch installieren
             shutil.rmtree(sich, ignore_errors=True)
             self.letzte = None
+            await asyncio.to_thread(self._apps_eintrag)
+            v = self.version()
             await self.log(f"Update zurückgenommen ({len(info.get('ersetzt', []))} Dateien wiederhergestellt)")
-            return f"Letztes Update zurückgenommen – {len(info.get('ersetzt', []))} Dateien wiederhergestellt."
+            return (f"Letztes Update zurückgenommen – wieder Version {v}." if v
+                    else f"Letztes Update zurückgenommen – {len(info.get('ersetzt', []))} Dateien wiederhergestellt.")
         finally:
             self.laeuft = False
 
