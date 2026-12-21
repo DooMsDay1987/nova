@@ -2413,6 +2413,33 @@ async def ws_endpoint(ws: WebSocket):
         jarvis.live_clients.discard(ws)
 
 
+APP_ID = "Nova.Assistent"
+APP_ICON = BASE / "web" / "jarvis.ico"
+
+
+def _als_nova_anmelden():
+    """Eigene App-Kennung für Windows: Die Taskleiste zeigt Novas Logo statt des Python-Symbols
+    und gruppiert Nova nicht mit anderen Python-Programmen."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _webview_start(webview):
+    """webview.start() mit Novas Logo als Fenster- und Taskleisten-Symbol."""
+    if APP_ICON.is_file():
+        try:
+            webview.start(icon=str(APP_ICON))
+            return
+        except TypeError:   # ältere pywebview-Version ohne icon-Parameter
+            pass
+    webview.start()
+
+
 def _startfehler(webview, titel, text):
     """Fehler beim Start sichtbar machen statt still zu hängen."""
     import html as _html
@@ -2422,7 +2449,7 @@ def _startfehler(webview, titel, text):
     try:
         if webview:
             webview.create_window(CFG.get("name") or "Nova", html=seite, width=640, height=320)
-            webview.start()
+            _webview_start(webview)
             return
     except Exception:  # noqa: BLE001
         pass
@@ -2443,6 +2470,7 @@ def main():
 
     use_browser = "--browser" in sys.argv
     webview = None
+    _als_nova_anmelden()
     if not use_browser:
         try:
             import webview  # pywebview
@@ -2488,7 +2516,7 @@ def main():
                           min_size=(1024, 680))
     global _WEBVIEW
     _WEBVIEW = webview
-    webview.start()
+    _webview_start(webview)
     server.should_exit = True
 
 

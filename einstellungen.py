@@ -430,7 +430,7 @@ def autostart_setzen(base: Path, an: bool):
     icon = base / "web" / "jarvis.ico"
     ps = ("$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:J_LNK); $s.TargetPath = $env:J_ZIEL; "
           "$s.Arguments = $env:J_ARGS; $s.WorkingDirectory = $env:J_ORDNER; $s.WindowStyle = 7; "
-          "if ($env:J_ICON) { $s.IconLocation = $env:J_ICON }; $s.Description = 'J.A.R.V.I.S.'; $s.Save()")
+          "if ($env:J_ICON) { $s.IconLocation = $env:J_ICON }; $s.Description = 'Nova'; $s.Save()")
     env = dict(os.environ, J_LNK=str(p), J_ZIEL=str(ziel), J_ARGS=args, J_ORDNER=str(base),
                J_ICON=str(icon) if icon.exists() else "")
     r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True, text=True,
