@@ -1,5 +1,5 @@
 ﻿# Nova - grafischer Installer fuer Windows 10/11 (Windows PowerShell 5.1, keine Admin-Rechte noetig)
-# Start per Doppelklick auf Jarvis-Setup.cmd (bzw. install.exe).
+# Start per Doppelklick auf install.exe.
 # Installiert: eigene Python-Umgebung, Programmpakete, Ollama, Stimme/Wake Word/Spracherkennung,
 # Verknuepfungen und einen Eintrag unter "Apps" zum Deinstallieren.
 
@@ -42,8 +42,7 @@ if (Test-Path -LiteralPath (Join-Path $hier 'jarvis.zip')) {
 } elseif (Test-Path -LiteralPath (Join-Path $hier 'app.py')) {
     $OrdnerQuelle = $hier
 } else {
-    [void](Meldung ("Die Nova-Dateien wurden nicht gefunden.`n`nBitte das ZIP zuerst vollständig entpacken " +
-        "(Rechtsklick > Alle extrahieren) und dann Jarvis-Setup.cmd im entpackten Ordner starten.") 'Warning')
+    [void](Meldung ("Die Nova-Dateien wurden nicht gefunden.`n`nBitte Nova mit der Datei install.exe installieren.") 'Warning')
     exit 1
 }
 # Versionsnummer aus der Datei VERSION (im Ordner oder im ZIP der install.exe)

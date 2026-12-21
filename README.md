@@ -21,8 +21,6 @@ Auf Wunsch helfen Cloud-KIs (Claude, Gemini, Groq) – nur mit eigenem Schlüsse
    zur Grafikkarte vorgeschlagen und geladen), Mikrofon-Test, Stimme, Wohnort, Smart-Home-Suche und FiveM-Ordner.
    Jeden Schritt kann man überspringen. Später: Zahnrad → System → **Einrichtungsassistent**.
 
-Ohne EXE geht es auch: den Ordner entpacken und **`Jarvis-Setup.cmd`** doppelklicken (gleiches Setup).
-
 ## Updates – automatisch
 
 Nova holt sich neue Versionen selbst von GitHub (`DooMsDay1987/nova`, Zweig `main`):
