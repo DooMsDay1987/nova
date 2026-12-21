@@ -4036,6 +4036,11 @@
     "Als PDF herunterladen": '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M9.5 17v-4h1.3a1.2 1.2 0 0 1 0 2.4H9.5"/>',
     "Als Word-Dokument herunterladen": '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M9 12l1.2 5 1.8-4 1.8 4 1.2-5"/>',
     "Als Markdown herunterladen": '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M9 17v-4l2 2 2-2v4"/>',
+    "Als Excel herunterladen (.xlsx)": '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M9.5 12.5l4 5M13.5 12.5l-4 5"/>',
+    "Als CSV herunterladen": '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M9.5 12h6M9.5 15h6M9.5 18h6M12.5 11v8"/>',
+    "Als JSON herunterladen": '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M11 12c-1 0-1 .8-1 1.6s-.5 1.4-1 1.4c.5 0 1 .6 1 1.4s0 1.6 1 1.6M14 12c1 0 1 .8 1 1.6s.5 1.4 1 1.4c-.5 0-1 .6-1 1.4s0 1.6-1 1.6"/>',
+    "Als PowerPoint herunterladen (.pptx)": '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10.5 18v-6h2a1.8 1.8 0 0 1 0 3.6h-2"/>',
+    "Als Bild herunterladen (.png)": '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l4.5-4 3 2.5 3-3 3.5 3.5"/>',
     "Quelldateien als ZIP": '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     "Als ZIP exportieren": '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', "Ordner öffnen": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   };
