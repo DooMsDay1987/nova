@@ -30,10 +30,11 @@ Bilder und Gelerntes bleiben. Vor jedem Update wird gesichert (`.update\sicherun
 Unter Zahnrad → System → **Updates über GitHub** siehst du den Stand, kannst von Hand prüfen,
 das letzte Update zurücknehmen oder die automatischen Updates ausschalten.
 
-### install.exe neu bauen
+### Neue Version veröffentlichen
 
-`setup\baue_exe.bat` doppelklicken. Das baut mit dem in Windows eingebauten C#-Compiler die Datei **`install.exe`**
-in diesem Ordner. Persönliche Daten kommen **nicht** mit hinein (keine Einstellungen, Zugangsdaten, Geräte,
+`powershell -ExecutionPolicy Bypass -File setup\veroeffentlichen.ps1 -Text "Was sich geändert hat"` – zählt die
+Versionsnummer hoch (1.0.5 → 1.0.6), baut mit dem in Windows eingebauten C#-Compiler die Datei **`install.exe`**
+und lädt alles auf GitHub hoch. Nur die EXE bauen: `setup\baue_exe.ps1`. Persönliche Daten kommen **nicht** mit hinein (keine Einstellungen, Zugangsdaten, Geräte,
 Notizen, Verlauf, Entwürfe oder Bilder).
 
 ### Für Bastler: der alte Weg

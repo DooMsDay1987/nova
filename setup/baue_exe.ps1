@@ -54,7 +54,7 @@ try {
     }
 } finally { $zip.Dispose() }
 
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Jarvis-Setup.ps1') -Destination $bau
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Nova-Setup.ps1') -Destination $bau
 Copy-Item -LiteralPath (Join-Path $wurzel 'web\jarvis.ico') -Destination $bau
 
 # ---- Startprogramm uebersetzen; Setup, ZIP und Symbol stecken als Ressourcen darin
@@ -71,7 +71,7 @@ $argumente = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu',
     ('/win32icon:' + (Join-Path $bau 'jarvis.ico')),
     ('/win32manifest:' + (Join-Path $PSScriptRoot 'install_starter.manifest')),
     ('/resource:' + (Join-Path $bau 'jarvis.zip') + ',jarvis.zip'),
-    ('/resource:' + (Join-Path $bau 'Jarvis-Setup.ps1') + ',Jarvis-Setup.ps1'),
+    ('/resource:' + (Join-Path $bau 'Nova-Setup.ps1') + ',Nova-Setup.ps1'),
     ('/resource:' + (Join-Path $bau 'jarvis.ico') + ',jarvis.ico'),
     '/reference:System.Windows.Forms.dll',
     (Join-Path $PSScriptRoot 'install_starter.cs'), $versionCs)

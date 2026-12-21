@@ -104,7 +104,7 @@ $ARBEIT = {
     function Laden([string]$url, [string]$ziel, [string]$name) {
         Log ('Lade ' + $url)
         $req = [Net.HttpWebRequest]::Create($url)
-        $req.UserAgent = 'Jarvis-Setup'
+        $req.UserAgent = 'Nova-Setup'
         $req.AllowAutoRedirect = $true
         $req.Timeout = 30000
         $req.ReadWriteTimeout = 60000
@@ -284,7 +284,7 @@ $ARBEIT = {
     $tmpEntpackt = $null
     try {
         $Z = $sync.Ziel
-        Log ('Jarvis-Setup ' + $sync.Version + ' - ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
+        Log ('Nova-Setup ' + $sync.Version + ' - ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
         Log ('Ziel: ' + $Z)
         $venvPy = Join-Path $Z '.venv\Scripts\python.exe'
 
@@ -293,7 +293,7 @@ $ARBEIT = {
         Status 'Kopiere die Nova-Dateien …'
         $quelle = $sync.OrdnerQuelle
         if ($sync.ZipQuelle) {
-            $tmpEntpackt = Join-Path $env:TEMP ('Jarvis-Setup-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+            $tmpEntpackt = Join-Path $env:TEMP ('Nova-Setup-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
             Add-Type -AssemblyName System.IO.Compression.FileSystem
             [IO.Compression.ZipFile]::ExtractToDirectory($sync.ZipQuelle, $tmpEntpackt)
             $quelle = $tmpEntpackt
@@ -680,7 +680,7 @@ function Installation-Starten {
     $sync.StartExe = $null; $sync.StartArg = $null; $sync.PipZaehler = 0
     $sync.Version = $VERSION; $sync.UninstKey = $UNINST_KEY
     $sync.ZipQuelle = $ZipQuelle; $sync.OrdnerQuelle = $OrdnerQuelle
-    $sync.LogDatei = Join-Path $env:TEMP 'Jarvis-Setup.log'
+    $sync.LogDatei = Join-Path $env:TEMP 'Nova-Setup.log'
     try { Set-Content -LiteralPath $sync.LogDatei -Value '' -Encoding UTF8 } catch { }
     $logBox.Clear()
     for ($i = 0; $i -lt $SCHRITTE.Count; $i++) {

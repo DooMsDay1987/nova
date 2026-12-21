@@ -1,5 +1,5 @@
 // Startprogramm der install.exe: packt das Setup in einen Temp-Ordner aus und startet das Setup-Fenster
-// (Jarvis-Setup.ps1). Wird von setup\baue_exe.ps1 mit dem in Windows eingebauten C#-Compiler gebaut.
+// (Nova-Setup.ps1). Wird von setup\baue_exe.ps1 mit dem in Windows eingebauten C#-Compiler gebaut.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -13,7 +13,7 @@ using System.Windows.Forms;
 
 static class NovaStart
 {
-    static readonly string[] TEILE = { "jarvis.zip", "Jarvis-Setup.ps1", "jarvis.ico" };
+    static readonly string[] TEILE = { "jarvis.zip", "Nova-Setup.ps1", "jarvis.ico" };
 
     [STAThread]
     static int Main()
@@ -34,7 +34,7 @@ static class NovaStart
             string ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
             if (!File.Exists(ps)) ps = "powershell.exe";
             ProcessStartInfo psi = new ProcessStartInfo(ps,
-                "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File \"" + Path.Combine(ordner, "Jarvis-Setup.ps1") + "\"");
+                "-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File \"" + Path.Combine(ordner, "Nova-Setup.ps1") + "\"");
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
             psi.WorkingDirectory = ordner;
