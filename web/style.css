@@ -1947,3 +1947,13 @@ body:has(#viewArtefakt:not([hidden])) .aufg { bottom: 76px; }
 .wn-inhalt li { margin: 5px 0; }
 .wn-inhalt li b { font-weight: 600; }
 .wn-inhalt code { font-size: 12.5px; padding: 1px 5px; border-radius: 5px; background: var(--soft); }
+
+/* Versionsknopf ganz unten im Einstellungs-Menü */
+.enav .me-ver { position: relative; margin-top: auto; align-self: flex-start; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font: 500 12px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.enav .me-ver[hidden] { display: none; }
+.enav .me-ver:hover, .enav .me-ver:focus-visible { background: var(--hover); color: var(--ink); }
+@media (max-width: 760px) { .enav .me-ver { margin-top: 0; margin-left: auto; align-self: center; } }
+.enav .me-ver.neu { color: var(--ink); border-color: var(--accent); }
+.enav .me-ver.neu::after { content: ""; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--side); }
+.me-gear { position: relative; }
+.me-gear.neu::after { content: ""; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--side); }

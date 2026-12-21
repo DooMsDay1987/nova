@@ -7026,14 +7026,26 @@
     zu.addEventListener("click", schliessen);
     hg.addEventListener("mousedown", (e) => { if (e.target === hg) schliessen(); });
     zu.focus();
-    if (d.version) try { localStorage.setItem("nova_version_gesehen", d.version); } catch (e) { /* egal */ }
+    if (d.version) { try { localStorage.setItem("nova_version_gesehen", d.version); } catch (e) { /* egal */ } verKnopf(d.version, false); }
   }
+  // Versionsknopf unten links (neben den Einstellungen); Punkt = Neuerungen noch nicht angesehen
+  function verKnopf(version, neu) {
+    const b = $("verBtn"); if (!b || !version) return;
+    b.hidden = false; b.textContent = "v" + version;
+    b.classList.toggle("neu", !!neu);
+    const z = $("einstBtn"); z.classList.toggle("neu", !!neu);    // Punkt auch am Zahnrad, bis „Was ist neu“ angesehen wurde
+    z.setAttribute("aria-label", neu ? `Einstellungen – Neuerungen in Version ${version}` : "Einstellungen");
+    b.setAttribute("aria-label", `Nova-Version ${version}${neu ? " – Neuerungen ansehen" : " – Was ist neu"}`);
+  }
+  $("verBtn").addEventListener("click", () => wasIstNeu());
   // Nach einem Update einmal Bescheid sagen (bei Neuinstallation nicht)
   fetch("/api/changelog", { cache: "no-store" }).then((r) => r.json()).then((d) => {
     if (!d.version) return;
-    let alt = null; try { alt = localStorage.getItem("nova_version_gesehen"); } catch (e) { return; }
-    if (!alt) { try { localStorage.setItem("nova_version_gesehen", d.version); } catch (e) { /* egal */ } return; }
-    if (alt !== d.version && d.text) hinweis(`Nova ist jetzt Version ${d.version}`, "Was ist neu", wasIstNeu);
+    let alt = null; try { alt = localStorage.getItem("nova_version_gesehen"); } catch (e) { verKnopf(d.version, false); return; }
+    if (!alt) { try { localStorage.setItem("nova_version_gesehen", d.version); } catch (e) { /* egal */ } verKnopf(d.version, false); return; }
+    const neu = alt !== d.version && !!d.text;
+    verKnopf(d.version, neu);
+    if (neu) hinweis(`Nova ist jetzt Version ${d.version}`, "Was ist neu", wasIstNeu);
   }).catch(() => {});
 
   greeting();

@@ -2,6 +2,9 @@
 
 Neueste Version oben. Nova holt sich Updates selbst – beim Start oder spätestens nach 12 Stunden.
 
+## 1.0.12 – 22.12.2026
+- Versionsnummer ganz unten im Einstellungs-Menü (unter „System“) – ein Klick zeigt, was neu ist. Ein Punkt – auch am Zahnrad unten links – markiert Neuerungen, die du noch nicht angesehen hast.
+
 ## 1.0.11 – 22.12.2026
 
 ### Artefakte
