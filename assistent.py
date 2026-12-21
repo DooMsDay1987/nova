@@ -27,15 +27,15 @@ def empfehlung(vram_gb):
     """Modelle passend zum Grafikspeicher (Q4-Größen + Platz für Kontext und Spracherkennung)."""
     v = vram_gb or 0
     if v >= 11:
-        return {"chat": "qwen3:14b", "chat_gb": 9.3, "code": "qwen2.5-coder:14b", "code_gb": 9.0,
+        return {"chat": "qwen3:14b", "chat_gb": 9.3, "code": "qwen2.5-coder:14b", "code_gb": 9.0, "bild": "qwen3-vl:8b", "bild_gb": 6.1,
                 "text": "Deine Grafikkarte schafft das große Allround-Modell – beste Antworten."}
     if v >= 7:
-        return {"chat": "qwen3:8b", "chat_gb": 5.2, "code": "qwen2.5-coder:7b", "code_gb": 4.7,
+        return {"chat": "qwen3:8b", "chat_gb": 5.2, "code": "qwen2.5-coder:7b", "code_gb": 4.7, "bild": "qwen3-vl:8b", "bild_gb": 6.1,
                 "text": "Das mittlere Modell passt gut in deinen Grafikspeicher."}
     if v >= 4:
-        return {"chat": "qwen3:4b", "chat_gb": 2.5, "code": "qwen2.5-coder:3b", "code_gb": 1.9,
+        return {"chat": "qwen3:4b", "chat_gb": 2.5, "code": "qwen2.5-coder:3b", "code_gb": 1.9, "bild": "qwen3-vl:4b", "bild_gb": 3.3,
                 "text": "Ein kleines, schnelles Modell passt in deinen Grafikspeicher."}
-    return {"chat": "qwen3:4b", "chat_gb": 2.5, "code": "qwen2.5-coder:3b", "code_gb": 1.9,
+    return {"chat": "qwen3:4b", "chat_gb": 2.5, "code": "qwen2.5-coder:3b", "code_gb": 1.9, "bild": "qwen3-vl:4b", "bild_gb": 3.3,
             "text": "Keine passende Grafikkarte gefunden – Nova läuft dann auf dem Prozessor (langsamer). "
                     "Ein kleines Modell ist hier am besten."}
 
@@ -50,11 +50,110 @@ def ollama_pfad():
     return Path(w) if w else None
 
 
+# Novas Anweisungen + Werkzeuge sind ~9.300 Token lang. Ollama nimmt die Kontextlänge über /v1 nur aus der
+# Umgebungsvariable OLLAMA_CONTEXT_LENGTH – ist sie kleiner, kürzt Ollama den Prompt still (Datum/Werkzeuge fehlen).
+KONTEXT_VAR = "OLLAMA_CONTEXT_LENGTH"
+KONTEXT_MIN = 16384
+
+
+def _zahl(text):
+    try:
+        return int(str(text).strip())
+    except (TypeError, ValueError):
+        return 0
+
+
+def _env_lesen(wurzel, pfad, name):
+    import winreg
+    try:
+        with winreg.OpenKey(wurzel, pfad) as k:
+            return winreg.QueryValueEx(k, name)[0]
+    except OSError:
+        return None
+
+
+def ollama_kontext():
+    """Kontextlänge, mit der neu gestartete Programme Ollama starten (Benutzer- vor Systemvariable)."""
+    if not IS_WIN:
+        return _zahl(os.environ.get(KONTEXT_VAR))
+    import winreg
+    wert = _env_lesen(winreg.HKEY_CURRENT_USER, "Environment", KONTEXT_VAR)
+    if wert in (None, ""):
+        wert = _env_lesen(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment", KONTEXT_VAR)
+    return _zahl(wert)
+
+
+def ollama_kontext_sichern(mindest=KONTEXT_MIN):
+    """Sorgt dafür, dass OLLAMA_CONTEXT_LENGTH mindestens `mindest` ist (Benutzervariable, keine Admin-Rechte).
+    Größere Werte des Nutzers bleiben. Gibt True zurück, wenn die Variable geändert wurde."""
+    geaendert = False
+    if IS_WIN and ollama_kontext() < mindest:
+        import ctypes
+        import winreg
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+            winreg.SetValueEx(k, KONTEXT_VAR, 0, winreg.REG_SZ, str(mindest))
+        try:   # Explorer & Co. Bescheid sagen, damit später gestartete Programme den Wert sehen
+            ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x001A, 0, "Environment", 0x0002, 3000, ctypes.byref(ctypes.c_ulong()))
+        except Exception:  # noqa: BLE001
+            pass
+        geaendert = True
+    # Ollama, das Nova selbst startet, erbt Novas Umgebung
+    if _zahl(os.environ.get(KONTEXT_VAR)) < mindest:
+        os.environ[KONTEXT_VAR] = str(max(mindest, ollama_kontext()))
+    return geaendert
+
+
+def _ollama_prozesse():
+    import psutil
+    for p in psutil.process_iter(["name"]):
+        if (p.info.get("name") or "").lower() in ("ollama.exe", "ollama app.exe", "ollama"):
+            yield p
+
+
+def ollama_kontext_laufend():
+    """Kontextlänge des laufenden Ollama-Servers aus seiner Umgebung (0 = nicht gesetzt, None = unbekannt)."""
+    import psutil
+    werte = []
+    for p in _ollama_prozesse():
+        try:
+            if (p.info.get("name") or "").lower() == "ollama app.exe":
+                continue
+            werte.append(_zahl(p.environ().get(KONTEXT_VAR)))
+        except (psutil.Error, OSError):
+            continue
+    return min(werte) if werte else None
+
+
+async def ollama_neu_starten(url):
+    """Beendet das lokale Ollama und startet es mit Novas Umgebung neu."""
+    import psutil
+    for p in list(_ollama_prozesse()):
+        try:
+            p.terminate()
+        except psutil.Error:
+            pass
+    for _ in range(20):
+        if not list(_ollama_prozesse()):
+            break
+        await asyncio.sleep(0.5)
+    for p in list(_ollama_prozesse()):
+        try:
+            p.kill()
+        except psutil.Error:
+            pass
+    await asyncio.sleep(1)
+    return ollama_starten() and await ollama_warten(url, 45)
+
+
 def ollama_starten():
     """Startet die Ollama-App (Taskleiste) bzw. den Server, falls er nicht läuft."""
     exe = ollama_pfad()
     if not exe:
         return False
+    try:
+        ollama_kontext_sichern()
+    except Exception:  # noqa: BLE001
+        pass
     app = exe.parent / "ollama app.exe"
     try:
         if app.exists():
@@ -85,6 +184,10 @@ async def ollama_installieren(url, melden):
     if not IS_WIN:
         raise RuntimeError("Die automatische Ollama-Installation gibt es nur unter Windows – siehe ollama.com.")
     ziel = Path(tempfile.gettempdir()) / "OllamaSetup.exe"
+    try:   # vor der Installation setzen: das Setup startet Ollama selbst und gibt Novas Umgebung weiter
+        ollama_kontext_sichern()
+    except Exception:  # noqa: BLE001
+        pass
     await melden({"phase": "laden", "prozent": 0, "text": "Lade Ollama herunter …"})
     letzte = 0.0
     async with httpx.AsyncClient(timeout=httpx.Timeout(30, read=120), follow_redirects=True) as c:

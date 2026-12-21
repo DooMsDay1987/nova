@@ -5198,7 +5198,7 @@
   let assi = null, assiSchritt = 0, assiGezeigt = false, assiGeraete = null, assiSucht = false, assiOllama = null;
   let ortZiel = { eingabe: "eOrt", liste: "eOrtListe" };
   const A_SCHRITTE = [
-    { id: "start", titel: "Willkommen" }, { id: "ki", titel: "KI" }, { id: "audio", titel: "Mikrofon" },
+    { id: "start", titel: "Willkommen" }, { id: "ki", titel: "KI" }, { id: "cloud", titel: "Cloud-Hilfe" }, { id: "audio", titel: "Mikrofon" },
     { id: "stimme", titel: "Stimme" }, { id: "ort", titel: "Wetter" }, { id: "haus", titel: "Smart Home" },
     { id: "fivem", titel: "FiveM" }, { id: "fertig", titel: "Fertig" },
   ];
@@ -5241,13 +5241,13 @@
     });
     const s = A_SCHRITTE[assiSchritt].id;
     $("aZurueck").hidden = assiSchritt === 0;
-    $("aSpaeter").hidden = !["ki", "haus", "fivem", "ort"].includes(s);
+    $("aSpaeter").hidden = !["ki", "cloud", "haus", "fivem", "ort"].includes(s);
     $("aWeiter").textContent = s === "start" ? "Los geht's" : s === "fertig" ? "Nova benutzen" : "Weiter";
     $("aUeber").hidden = s === "fertig";
     const box = $("aInhalt"); box.innerHTML = "";
     const h = el("h2", "", ""); h.id = "aTitel"; box.appendChild(h);
     if (!assi) { h.textContent = "Einen Moment …"; box.appendChild(el("p", "a-text", "Ich schaue mir kurz deinen PC an.")); return; }
-    ({ start: aStart, ki: aKI, audio: aAudio, stimme: aStimme, ort: aOrt, haus: aHaus, fivem: aFivem, fertig: aFertig })[s](box, h);
+    ({ start: aStart, ki: aKI, cloud: aCloud, audio: aAudio, stimme: aStimme, ort: aOrt, haus: aHaus, fivem: aFivem, fertig: aFertig })[s](box, h);
     if (s === "audio") send({ type: "mic_test" });
   }
   const aText = (t) => el("p", "a-text", t);
@@ -5274,7 +5274,7 @@
   function aKI(box, h) {
     h.textContent = "Das Gehirn: ein KI-Modell auf deinem PC";
     const o = assi.ollama, e = assi.empfehlung, k = assi.einst.ki, inst = k.installiert || [];
-    box.append(aText("Ich denke komplett lokal – nichts geht in eine Cloud. Dafür brauche ich das Programm Ollama und ein KI-Modell, das zu deiner Grafikkarte passt."));
+    box.append(aText("Ich denke lokal auf deinem PC – ohne Cloud, solange du die Cloud-Hilfe im nächsten Schritt nicht einschaltest. Dafür brauche ich das Programm Ollama und ein KI-Modell, das zu deiner Grafikkarte passt."));
     // Grafikkarte
     const karte = (assi.einst.gpu.karten || [])[0];
     box.append(aStatus(assi.vram >= 4 ? true : null, karte ? `${karte.name}` : "Keine Grafikkarte gefunden", assi.vram ? `${String(assi.vram).replace(".", ",")} GB Grafikspeicher` : "Nova läuft dann auf dem Prozessor – langsamer, aber es geht."));
@@ -5311,10 +5311,49 @@
     box.append(el("p", "a-text klein", e.text));
     box.append(modellZeile(e.chat, e.chat_gb, "Gespräch", "Für Antworten, Smart Home und Recherche"));
     box.append(modellZeile(e.code, e.code_gb, "Optional – Code", "Schreibt FiveM-Skripte"));
+    if (e.bild) box.append(modellZeile(e.bild, e.bild_gb, "Optional – Bilder", "Sieht Bilder und Screenshots an, prüft deine UI-Entwürfe"));
     if (inst.length && !hat(e.chat)) box.append(el("p", "a-text klein", `Du hast schon ${inst.map((m) => m.name).join(", ")} installiert – damit geht es auch.`));
     // gewähltes Modell automatisch setzen, sobald es installiert ist
     if (hat(e.chat) && k.chat !== e.chat && !inst.some((m) => m.name === k.chat)) ePfad("llm.model", e.chat);
     if (hat(e.code) && k.code !== e.code && !inst.some((m) => m.name === k.code)) ePfad("coding.model", e.code);
+    if (e.bild && hat(e.bild) && k.bild !== e.bild && !inst.some((m) => m.name === k.bild)) ePfad("design.vision_model", e.bild);
+  }
+  function aCloud(box, h) {
+    h.textContent = "Hilfe aus der Cloud (optional)";
+    const k = assi.einst.ki, cl = k.claude || {}, ge = k.gemini || {}, gq = k.groq || {};
+    box.append(aText("Ich arbeite immer zuerst selbst. Komme ich nicht weiter, kann eine Cloud-KI helfen. Dann geht nur die Aufgabe ins Internet – nie Smart Home, Chatverlauf, Dateien oder Zugangsdaten. Ohne Schlüssel bleibt alles auf deinem PC."));
+    const hatKey = (z) => z && z.zugang && z.zugang !== "keiner";
+    const modi = cl.modi || {};
+    const KI = [
+      { id: "gemini", name: "Gemini", von: "Google · gratis", text: "Allrounder mit Google-Suche, kann Bilder ansehen.", hilfe: "Schlüssel: aistudio.google.com → Get API key", z: ge, platz: "Gemini-API-Schlüssel", pfad: "gemini_schluessel" },
+      { id: "groq", name: "Groq", von: "Groq · gratis", text: "Sehr schnell für Fragen, Texte und Code-Korrekturen.", hilfe: "Schlüssel: console.groq.com → API Keys (beginnt mit gsk_)", z: gq, platz: "gsk_…", pfad: "groq_schluessel" },
+      { id: "claude", name: "Claude", von: "Anthropic · kostet pro Anfrage", text: "Die stärkste Hilfe für schwierige Aufgaben und großen Code.", hilfe: "Schlüssel: console.anthropic.com → API Keys", z: cl, platz: "sk-ant-…", pfad: "claude_schluessel" },
+    ];
+    KI.forEach((x) => {
+      if (x.id === "claude" && !cl.verfuegbar) return;
+      const karte = aKarte("cloud");
+      const t = el("div"); t.append(el("b", "", `${x.name} – ${x.von}`), el("span", "a-s", `${x.text} ${hatKey(x.z) ? "Schlüssel gespeichert ✓" : x.hilfe}`));
+      const inp = el("input", "e-in"); inp.type = "password"; inp.autocomplete = "off"; inp.spellcheck = false; inp.id = "aKey-" + x.id;
+      inp.placeholder = hatKey(x.z) ? "•••••••• (gespeichert)" : x.platz; inp.setAttribute("aria-label", `${x.name}-Schlüssel`);
+      const speichern = () => {
+        const v = inp.value.trim(); if (!v) return; ePfad(x.pfad, v); inp.value = "";
+        // erster Schlüssel: Cloud-Hilfe gleich einschalten (gratis-KIs automatisch, Claude kostet → erst fragen)
+        if ((cl.modus || "aus") === "aus" && modi[x.id === "claude" ? "fragen" : "auto"]) ePfad("design.claude_modus", x.id === "claude" ? "fragen" : "auto");
+        setTimeout(() => send({ type: "assistent" }), 400);
+      };
+      inp.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); speichern(); } });
+      const zeile = el("div", "e-inline"); zeile.append(inp, eKnopf("Speichern", "e-klein", speichern));
+      t.append(zeile); karte.append(t); box.append(karte);
+    });
+    const irgendeiner = hatKey(ge) || hatKey(gq) || hatKey(cl);
+    if (irgendeiner && Object.keys(modi).length) {
+      const f = el("div", "a-feld");
+      const l = el("label", "", "Wann soll die Cloud helfen?"); l.htmlFor = "aCloudModus";
+      f.append(l, eAuswahl("design.claude_modus", Object.entries(modi), cl.modus || "aus", "aCloudModus"));
+      box.append(f);
+    }
+    box.append(el("p", "a-text klein", irgendeiner ? "Später änderbar unter Einstellungen › KI-Modelle und im +-Menü am Eingabefeld."
+      : "Kein Schlüssel? Kein Problem – einfach überspringen. Nachholen kannst du das unter Einstellungen › KI-Modelle."));
   }
   function aAudio(box, h) {
     h.textContent = "Kannst du mich hören – und ich dich?";
@@ -5436,7 +5475,9 @@
       aStatus(z.sprache.mikrofon_ok, z.sprache.mikrofon_ok ? `Mikrofon: ${z.sprache.mikrofon_aktiv || "Standard"}` : "Kein Mikrofon – du kannst tippen"),
       aStatus(true, `Stimme: ${z.sprache.stimme || "Standard"}`),
       aStatus(!!(z.allgemein.ort && z.allgemein.ort.city), `Wetter: ${(z.allgemein.ort && z.allgemein.ort.city) || "kein Ort"}`),
-      aStatus(assi.geraete_anzahl > 0 ? true : null, `${assi.geraete_anzahl} Smart-Home-Geräte`));
+      aStatus(assi.geraete_anzahl > 0 ? true : null, `${assi.geraete_anzahl} Smart-Home-Geräte`),
+      (() => { const c = z.ki.claude || {}; const m = c.modus || "aus"; const an = m !== "aus";
+        return aStatus(an ? true : null, an ? `Cloud-Hilfe: ${(c.modi || {})[m] || m}` : "Cloud-Hilfe aus – alles bleibt lokal"); })());
     box.append(liste, el("h3", "a-h3", "Probier mal:"));
     const tipps = el("ul", "a-tipps");
     [`„${z.sprache.wake_modelle[z.sprache.wake_modell] || "Hey Jarvis"}, wie wird das Wetter morgen?“`, "„Mach das Licht im Wohnzimmer an.“", "„Vergleiche die RTX 5060 Ti mit der RTX 3080.“", "„Mal mir ein Bild von einem Leuchtturm.“"]

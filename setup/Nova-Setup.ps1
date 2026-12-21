@@ -400,6 +400,16 @@ $ARBEIT = {
 
         # ---------------------------------------------------------- 3: Ollama
         Schritt 3
+        # Novas Anweisungen brauchen mind. 16k Token Kontext - sonst kuerzt Ollama sie still (Benutzervariable, kein Admin)
+        $ctx = [Environment]::GetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH', 'User')
+        if (-not $ctx) { $ctx = [Environment]::GetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH', 'Machine') }
+        $ctxZahl = 0; [void][int]::TryParse([string]$ctx, [ref]$ctxZahl)
+        if ($ctxZahl -lt 16384) {
+            [Environment]::SetEnvironmentVariable('OLLAMA_CONTEXT_LENGTH', '16384', 'User')
+            Log 'OLLAMA_CONTEXT_LENGTH auf 16384 gesetzt.'
+            $ctxZahl = 16384
+        }
+        $env:OLLAMA_CONTEXT_LENGTH = [string]$ctxZahl
         $o = Ollama-Pfad
         if (-not $o) {
             $setup = Join-Path $env:TEMP 'OllamaSetup.exe'

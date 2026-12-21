@@ -1414,6 +1414,31 @@ class Jarvis:
                 logger.info(f"Wetter nicht abrufbar: {e}")
             await asyncio.sleep(900)
 
+    async def _ollama_kontext_pruefen(self):
+        """Ollama braucht mind. A.KONTEXT_MIN Token Kontext, sonst kürzt es Novas Anweisungen still.
+        Setzt die Variable bei Bedarf und startet ein lokales Ollama, das mit zu wenig läuft, einmal neu."""
+        try:
+            if await asyncio.to_thread(A.ollama_kontext_sichern):
+                await self.log(f"Ollama-Kontext auf {A.KONTEXT_MIN} Token gestellt (Umgebungsvariable {A.KONTEXT_VAR}).")
+            lokal = any(h in self.ollama_e.url for h in ("localhost", "127.0.0.1", "[::1]"))
+            if not lokal or not await self.ollama_e.version():
+                return
+            laufend = await asyncio.to_thread(A.ollama_kontext_laufend)
+            if laufend is None or laufend >= A.KONTEXT_MIN:
+                return
+            await self.log(f"Ollama läuft mit zu kleinem Kontext ({laufend or 'Standard'}) – starte es neu …")
+            if await A.ollama_neu_starten(self.ollama_e.url):
+                jetzt = await asyncio.to_thread(A.ollama_kontext_laufend)
+                if jetzt is not None and jetzt < A.KONTEXT_MIN:
+                    await self.log(f"Ollama läuft weiter mit {jetzt} Token – in der Ollama-App unter Einstellungen "
+                                   f"die Kontextlänge auf mindestens 16k stellen.")
+                else:
+                    await self.log(f"Ollama neu gestartet, Kontext jetzt {A.KONTEXT_MIN} Token.")
+            else:
+                await self.log("Ollama ließ sich nicht neu starten – bitte Ollama einmal selbst beenden und neu öffnen.")
+        except Exception as e:  # noqa: BLE001
+            await self.log(f"Ollama-Kontext nicht geprüft: {e}")
+
     async def startup(self):
         await self.log("Systemstart")
         asyncio.create_task(self.stats_loop())
@@ -1430,6 +1455,7 @@ class Jarvis:
         asyncio.create_task(self.check_coder())
         asyncio.create_task(self.check_home())
 
+        await self._ollama_kontext_pruefen()
         llm_state, llm_msg = await self.brain.check()
         await self.set_status("llm", llm_state)
         await self.log(llm_msg)
