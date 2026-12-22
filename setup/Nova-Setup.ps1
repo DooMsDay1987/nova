@@ -157,7 +157,7 @@ $ARBEIT = {
             }
         } elseif ($sync.Schritt -eq 4) {
             if ($z -match '^\[1/3\]') { Anteil 0.02; $sync.Status = 'Lade die Stimme (Thorsten) …' }
-            elseif ($z -match '^\[2/3\]') { Anteil 0.2; $sync.Status = 'Lade das Wake Word »Hey Jarvis« …' }
+            elseif ($z -match '^\[2/3\]') { Anteil 0.2; $sync.Status = 'Lade das Wake Word »Hey Nova« …' }
             elseif ($z -match '^\[3/3\]') { Anteil 0.3; $sync.Status = 'Lade die Spracherkennung – das ist der größte Brocken …' }
             elseif ($z -match 'lade Whisper (\S+)') { $sync.Status = 'Lade die Spracherkennung (' + $Matches[1] + ') – bitte etwas Geduld …' }
             elseif ($z -match '^\s+(\d+) %$' -and $sync.Anteil -lt 0.2) { Anteil (0.02 + 0.18 * [int]$Matches[1] / 100.0) }

@@ -1,7 +1,7 @@
 # Nova – lokaler KI-Assistent
 
 Läuft auf deinem PC: Sprachmodell (Ollama), Spracherkennung (Whisper), Stimme (Piper),
-Wake Word („Hey Jarvis“), Smart Home, PC-Steuerung, UI- und FiveM-Entwürfe. Die Oberfläche läuft in einem eigenen Fenster.
+Wake Word („Hey Nova“), Smart Home, PC-Steuerung, UI- und FiveM-Entwürfe. Die Oberfläche läuft in einem eigenen Fenster.
 Auf Wunsch helfen Cloud-KIs (Claude, Gemini, Groq) – nur mit eigenem Schlüssel und nur, wenn du es erlaubst.
 
 ## Installation – ohne Befehle
@@ -14,7 +14,7 @@ Auf Wunsch helfen Cloud-KIs (Claude, Gemini, Groq) – nur mit eigenem Schlüsse
    * Python 3.12 (nur falls keins da ist, landet dann im Nova-Ordner)
    * eigene Python-Umgebung und alle Programmpakete (CUDA nur, wenn eine NVIDIA-Karte steckt)
    * **Ollama** (das KI-Gehirn), unsichtbar installiert und gestartet
-   * Stimme, Wake Word „Hey Jarvis“ und Spracherkennung
+   * Stimme, Wake Word „Hey Nova“ und Spracherkennung
    * Verknüpfungen auf dem Desktop und im Startmenü (auf Wunsch auch Autostart)
    * Eintrag unter *Einstellungen → Apps*, darüber lässt sich Nova sauber deinstallieren
 3. Beim **ersten Start** führt dich ein Einrichtungsassistent durch Name, KI-Modell (wird passend
@@ -39,7 +39,7 @@ Python 3.12 und Ollama selbst installieren, dann `install.bat` und `start.bat`.
 Über die **Nova-Verknüpfung** auf dem Desktop oder im Startmenü (ohne schwarzes Konsolenfenster;
 Meldungen landen dann in `jarvis.log`). Alternativ `start.bat`, dann mit Konsole. Wenn er hochgefahren ist, begrüßt er dich.
 
-* **„Hey Jarvis“** sagen, nach dem Piepton deinen Befehl sprechen
+* **„Hey Nova“** sagen, nach dem Piepton deinen Befehl sprechen
 * oder auf das **Mikrofon** klicken
 * oder unten **tippen**
 * Mit dem **Stopp-Knopf** unterbrichst du seine Antwort.

@@ -43,10 +43,12 @@ def main():
     download(VOICE_URL + VOICE + ".onnx", target / f"{VOICE}.onnx")
     download(VOICE_URL + VOICE + ".onnx.json", target / f"{VOICE}.onnx.json")
 
-    print("[2/3] Wake Word (Hey Jarvis)")
+    print("[2/3] Wake Word (Hey Nova)")
     try:
         import openwakeword
-        openwakeword.utils.download_models([CFG.get("wakeword", {}).get("model", "hey_jarvis")])
+        name = CFG.get("wakeword", {}).get("model", "hey_nova")
+        # „Hey Nova“ liegt bei (rufwort/) – hier fehlen dann nur noch die Grundmodelle von openWakeWord
+        openwakeword.utils.download_models(["hey_jarvis" if (BASE / "rufwort" / f"{name}.onnx").exists() else name])
         print("  ok")
     except Exception as e:  # noqa: BLE001
         print(f"  übersprungen: {e}")

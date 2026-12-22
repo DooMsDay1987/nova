@@ -24,7 +24,7 @@ PLUGINS = [
     {"id": "stimme", "name": "Stimme", "icon": "stimme", "status": "tts",
      "beschreibung": "Nova liest die Antworten laut vor. Aus = er antwortet nur im Chat."},
     {"id": "wake", "name": "Wake Word", "icon": "mic", "status": "wake",
-     "beschreibung": "Hört auf „Hey Jarvis“, ohne dass du klicken musst."},
+     "beschreibung": "Hört auf „Hey Nova“, ohne dass du klicken musst."},
 ]
 
 ID_RE = re.compile(r"^[\w-]{1,80}$")

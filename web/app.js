@@ -5395,7 +5395,7 @@
     const z2 = el("div", "e-inline"); z2.append(ls, eKnopf("Testton", "e-klein", () => send({ type: "ton_test" })));
     f2.append(l2, z2);
     const f3 = el("div", "a-feld");
-    f3.append(el("span", "a-lab", "Mich per Sprache wecken"), aText(`Sag „${s.wake_modelle[s.wake_modell] || "Hey Jarvis"}“ – dann höre ich zu. Du kannst auch einfach tippen.`));
+    f3.append(el("span", "a-lab", "Mich per Sprache wecken"), aText(`Sag „${s.wake_modelle[s.wake_modell] || "Hey Nova"}“ – dann höre ich zu. Du kannst auch einfach tippen.`));
     if (!s.mikrofon_ok) box.append(aStatus(false, "Kein Mikrofon gefunden", "Schließ eins an und wähle es hier aus – oder schreib einfach im Chat."));
     box.append(f, f2, f3);
   }
@@ -5502,7 +5502,7 @@
         return aStatus(an ? true : null, an ? `Cloud-Hilfe: ${(c.modi || {})[m] || m}` : "Cloud-Hilfe aus – alles bleibt lokal"); })());
     box.append(liste, el("h3", "a-h3", "Probier mal:"));
     const tipps = el("ul", "a-tipps");
-    [`„${z.sprache.wake_modelle[z.sprache.wake_modell] || "Hey Jarvis"}, wie wird das Wetter morgen?“`, "„Mach das Licht im Wohnzimmer an.“", "„Vergleiche die RTX 5060 Ti mit der RTX 3080.“", "„Mal mir ein Bild von einem Leuchtturm.“"]
+    [`„${z.sprache.wake_modelle[z.sprache.wake_modell] || "Hey Nova"}, wie wird das Wetter morgen?“`, "„Mach das Licht im Wohnzimmer an.“", "„Vergleiche die RTX 5060 Ti mit der RTX 3080.“", "„Mal mir ein Bild von einem Leuchtturm.“"]
       .forEach((t) => tipps.appendChild(el("li", "", t)));
     box.append(tipps, aText("Alles lässt sich später über das Zahnrad unten links ändern."));
   }
@@ -5947,7 +5947,7 @@
     const g2 = eGruppe("Wake Word", "Mit dem Wake Word weckst du Nova per Sprache.");
     g2.append(
       eZeile("Wake Word aktiv", "", eSchalter("wake_an", s.wake_an, "Wake Word aktiv")),
-      eZeile("Wort", "Fertig trainierte Wörter von openWakeWord.", eAuswahl("wakeword.model", Object.entries(s.wake_modelle), s.wake_modell, "eWake"), "eWake"),
+      eZeile("Wort", "Darauf hört Nova, ohne dass du klicken musst.", eAuswahl("wakeword.model", Object.entries(s.wake_modelle), s.wake_modell, "eWake"), "eWake"),
       eZeile("Empfindlichkeit", "Links reagiert Nova schneller, rechts seltener versehentlich.", eRegler("wakeword.threshold", 0.2, 0.9, 0.05, s.wake_wert, (v) => v <= 0.35 ? "sehr empfindlich" : v <= 0.55 ? "normal" : v <= 0.7 ? "streng" : "sehr streng", "eWakeW"), "eWakeW"));
     const g3 = eGruppe("Aufnahme");
     g3.append(

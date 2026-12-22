@@ -2,6 +2,9 @@
 
 Neueste Version oben. Nova holt sich Updates selbst – beim Start oder spätestens nach 12 Stunden.
 
+## 1.0.14 – 22.12.2026
+- **Nova hört jetzt auf „Hey Nova“** statt auf „Hey Jarvis“. Das Rufwort läuft wie bisher komplett auf deinem PC. Wer „Hey Jarvis“ behalten möchte, stellt es unter Einstellungen › Sprache & Stimme wieder um.
+
 ## 1.0.13 – 22.12.2026
 
 ### Smart Home

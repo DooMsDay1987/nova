@@ -1,4 +1,4 @@
-"""Mikrofon, Wake Word („Hey Jarvis“), Spracherkennung (Whisper) und Sprachausgabe (Piper)."""
+"""Mikrofon, Wake Word („Hey Nova“), Spracherkennung (Whisper) und Sprachausgabe (Piper)."""
 import io
 import os
 import re
@@ -12,6 +12,7 @@ import numpy as np
 
 RATE = 16000
 FRAME = 1280  # 80 ms – Blockgröße, die openWakeWord erwartet
+RUFWORT_ORDNER = Path(__file__).resolve().parent / "rufwort"   # eigene Modelle, z. B. hey_nova.onnx
 
 
 class AudioEngine(threading.Thread):
@@ -31,6 +32,7 @@ class AudioEngine(threading.Thread):
         self.oww = None
         self.ok = False
         self.wake_cooldown = 0.0
+        self.wake_folge, self.wake_noetig = 0, 1   # Blöcke in Folge über der Schwelle / so viele braucht es
         self.buf, self.started, self.t0, self.last_voice = [], False, 0.0, 0.0
         self._stop = False
         self._neu_oeffnen = False
@@ -52,12 +54,16 @@ class AudioEngine(threading.Thread):
         try:
             import openwakeword
             from openwakeword.model import Model
-            name = self.wcfg.get("model", "hey_jarvis")
+            name = self.wcfg.get("model", "hey_nova")
+            eigen = RUFWORT_ORDNER / f"{name}.onnx"
             try:
-                openwakeword.utils.download_models([name])
+                # lädt auch die beiden Grundmodelle (Mel/Embedding), die jedes Rufwort braucht
+                openwakeword.utils.download_models(["hey_jarvis" if eigen.exists() else name])
             except Exception:  # noqa: BLE001
                 pass
-            self.oww = Model(wakeword_models=[name], inference_framework="onnx")
+            self.oww = Model(wakeword_models=[str(eigen) if eigen.exists() else name], inference_framework="onnx")
+            # eigenes Modell: erst bei 3 Blöcken (0,24 s) in Folge auslösen – halbiert Verwechslungen wie „Hey Nora“
+            self.wake_folge, self.wake_noetig = 0, 3 if eigen.exists() else 1
             return "ok"
         except Exception as e:  # noqa: BLE001
             self.log(f"Wake Word nicht verfügbar: {e}")
@@ -88,6 +94,7 @@ class AudioEngine(threading.Thread):
         with self.lock:
             self.mode = "idle"
             self.wake_cooldown = time.time() + 1.0
+            self.wake_folge = 0
             if self.oww:
                 try:
                     self.oww.reset()
@@ -139,7 +146,10 @@ class AudioEngine(threading.Thread):
             if self.oww and self.wake_on and now > self.wake_cooldown:
                 try:
                     pred = self.oww.predict(frame)
-                    if pred and max(pred.values()) >= float(self.wcfg.get("threshold", 0.5)):
+                    laut = pred and max(pred.values()) >= float(self.wcfg.get("threshold", 0.5))
+                    self.wake_folge = self.wake_folge + 1 if laut else 0
+                    if self.wake_folge >= self.wake_noetig:
+                        self.wake_folge = 0
                         self.start_record()
                         self.on_wake()
                 except Exception as e:  # noqa: BLE001

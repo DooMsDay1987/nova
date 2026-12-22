@@ -71,12 +71,20 @@ if not (BASE / "config.json").exists() and (BASE / "config.vorlage.json").exists
     (BASE / "config.json").write_text((BASE / "config.vorlage.json").read_text(encoding="utf-8"), encoding="utf-8")
 CFG = json.loads((BASE / "config.json").read_text(encoding="utf-8"))
 if CFG.get("name") in (None, "", "Jarvis", "J.A.R.V.I.S."):
-    # Der Assistent heißt jetzt Nova (Wake Word bleibt "Hey Jarvis", bis es ein eigenes Modell gibt)
+    # Der Assistent heißt jetzt Nova (Rufwort: siehe unten)
     try:
         import einstellungen as _E
         _E.config_pfad_setzen(BASE, CFG, "name", "Nova")
     except Exception:  # noqa: BLE001
         CFG["name"] = "Nova"
+if (BASE / "rufwort" / "hey_nova.onnx").exists() and not (CFG.get("wakeword") or {}).get("nova_umgestellt"):
+    # Einmalig von „Hey Jarvis“ auf „Hey Nova“ umstellen; wer danach wieder „Hey Jarvis“ wählt, behält es
+    try:
+        if (CFG.get("wakeword") or {}).get("model", "hey_jarvis") == "hey_jarvis":
+            E.config_pfad_setzen(BASE, CFG, "wakeword.model", "hey_nova")
+        E.config_pfad_setzen(BASE, CFG, "wakeword.nova_umgestellt", True)
+    except Exception as _e:  # noqa: BLE001
+        print(f"Rufwort konnte nicht umgestellt werden: {_e}")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(message)s", datefmt="%H:%M:%S")
 logger = logging.getLogger("jarvis")
 # Jede einzelne Smart-Home-Abfrage (alle paar Sekunden) nicht protokollieren – das blähte jarvis.log auf
@@ -982,7 +990,7 @@ class Jarvis:
                     "anzeige": self.gpu.werte()},
             "sprache": {**geraete, "mikrofon": g("audio.input_device"), "lautsprecher_id": g("audio.output_device"),
                         "mikrofon_aktiv": self.audio.geraet_name, "mikrofon_ok": self.audio.ok,
-                        "wake_an": self.lib.plugin_on("wake"), "wake_modell": g("wakeword.model", "hey_jarvis"),
+                        "wake_an": self.lib.plugin_on("wake"), "wake_modell": g("wakeword.model", "hey_nova"),
                         "wake_modelle": E.WAKEWORDS, "wake_wert": g("wakeword.threshold", 0.5),
                         "pause": g("audio.silence_seconds", 1.0), "max": g("audio.max_record_seconds", 15),
                         "schwelle": g("audio.min_threshold", 350),

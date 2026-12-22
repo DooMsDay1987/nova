@@ -33,7 +33,7 @@ KATALOG = [
 ]
 ROLLEN = {"chat": "Gespräch", "code": "Code", "bild": "Bildprüfung"}
 
-WAKEWORDS = {"hey_jarvis": "Hey Jarvis", "alexa": "Alexa", "hey_mycroft": "Hey Mycroft", "hey_rhasspy": "Hey Rhasspy"}
+WAKEWORDS = {"hey_nova": "Hey Nova", "hey_jarvis": "Hey Jarvis", "alexa": "Alexa", "hey_mycroft": "Hey Mycroft", "hey_rhasspy": "Hey Rhasspy"}
 STT_GPU = {"large-v3-turbo": "Sehr genau (large-v3-turbo)", "medium": "Genau (medium)", "small": "Schnell (small)"}
 STT_CPU = {"small": "Ausgewogen (small)", "base": "Sehr schnell (base)", "medium": "Genau, aber langsam (medium)"}
 

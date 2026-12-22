@@ -23,7 +23,7 @@
   },
   "wakeword": {
     "enabled": true,
-    "model": "hey_jarvis",
+    "model": "hey_nova",
     "threshold": 0.5
   },
   "audio": {
