@@ -47,7 +47,8 @@
   },
   "energie": {
     "preis_kwh": null,
-    "einspeiseverguetung_kwh": null
+    "einspeiseverguetung_kwh": null,
+    "bericht_auto": true
   },
   "location": {
     "city": "Berlin",

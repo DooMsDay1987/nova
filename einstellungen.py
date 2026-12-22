@@ -110,6 +110,7 @@ FELDER = {
     "hinweise.an": _bool, "hinweise.festplatte": _bool, "hinweise.festplatte_prozent": _zahl(70, 99, True),
     "hinweise.verbrauch": _bool, "hinweise.verbrauch_faktor": _zahl(1.2, 4), "hinweise.offline": _bool,
     "hinweise.vorlesen": _bool, "hinweise.ausgegangen": _bool,
+    "energie.bericht_auto": _bool,
 }
 
 

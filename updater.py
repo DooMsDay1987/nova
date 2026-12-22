@@ -33,7 +33,7 @@ NIE_DATEIEN = {"claude.json", "gemini.json", "groq.json", "github.json", "daikin
                "tuya-raw.json", "anker.json", "devices.json", "geraete.json", "szenen.json", "snapshot.json", "verbrauch.json",
                "config.json", "stimme.json", "tarif.json", "plugins.json", "ui_layout.json", ".env"}
 # Nutzerdaten: werden nur angelegt, wenn sie noch fehlen – nie überschrieben
-NUR_WENN_FEHLT_ORDNER = {"anhaenge", "bilder", "entwuerfe", "verlauf", "models", "vendor"}
+NUR_WENN_FEHLT_ORDNER = {"anhaenge", "berichte", "bilder", "entwuerfe", "verlauf", "models", "vendor"}
 NUR_WENN_FEHLT_PFADE = ("tests/ergebnisse/", "wissen/gelernt", "wissen/cache/")
 DATEN_ENDUNGEN = {".json", ".jsonl", ".db", ".log", ".sqlite"}
 DATEN_NAMEN = {"notizen.txt", "update_log.txt", "gpu_test_log.txt", "install.log", "installation.json"}

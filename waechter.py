@@ -60,7 +60,7 @@ class Waechter:
         except OSError:
             pass
 
-    def _neu(self, schluessel, text, art, wert=None, schlimmer=None):
+    def _neu(self, schluessel, text, art, wert=None, schlimmer=None, **extra):
         """Meldet einmal am Tag – oder erneut, wenn der Wert um 'schlimmer' gestiegen ist."""
         heute = dt.date.today().isoformat()
         alt = self.gemeldet.get(schluessel)
@@ -74,7 +74,7 @@ class Waechter:
                         return None
         self.gemeldet[schluessel] = (heute, wert)
         h = {"zeit": dt.datetime.now().isoformat(timespec="seconds"), "art": art, "text": text,
-             "schluessel": schluessel, "wert": wert}
+             "schluessel": schluessel, "wert": wert, **extra}
         with self.lock:
             self.liste.append(h)
             self.liste = self.liste[-60:]
@@ -190,6 +190,10 @@ class Waechter:
             if h:
                 out.append(h)
         return out
+
+    def bericht(self, monat, text):
+        """Der monatliche Energiebericht liegt bereit (app.bericht_loop)."""
+        return self._neu(f"bericht:{monat}", text, "bericht", monat=monat) if self.an else None
 
     def pruefen(self):
         if not self.an:

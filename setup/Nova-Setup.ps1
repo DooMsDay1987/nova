@@ -315,7 +315,7 @@ $ARBEIT = {
                     'claude.json', 'gemini.json', 'groq.json', 'github.json', 'tinytuya.json', 'tuya-raw.json', 'devices.json',
                     'snapshot.json', 'verbrauch.json', 'tarif.json', 'bewertungen.jsonl', 'energie.db', 'notizen.txt',
                     'install.exe', '*.log', '*.bak', '*.part')
-            $xd = @('.venv', '__pycache__', 'models', 'vendor', 'bilder', 'verlauf', 'wissen', 'python', 'entwuerfe', 'anhaenge', '.update', '.git')
+            $xd = @('.venv', '__pycache__', 'models', 'vendor', 'bilder', 'verlauf', 'wissen', 'python', 'entwuerfe', 'anhaenge', 'berichte', '.update', '.git')
             $a = '"' + $quelle + '" "' + $Z + '" /E /R:2 /W:1 /NP /NJH /NJS /NDL /XF ' +
                  (($xf | ForEach-Object { '"' + $_ + '"' }) -join ' ') + ' /XD ' + (($xd | ForEach-Object { '"' + $_ + '"' }) -join ' ')
             $r = Starte 'robocopy.exe' $a

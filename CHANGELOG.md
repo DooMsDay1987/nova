@@ -2,6 +2,13 @@
 
 Neueste Version oben. Nova holt sich Updates selbst – beim Start oder spätestens nach 12 Stunden.
 
+## 1.0.15 – 22.12.2026
+- **Energiebericht als PDF:** Unter Smart Home › Historie gibt es den Knopf „Energiebericht“. Er wertet einen Monat ausführlich aus: Kosten, Vergleich mit Vormonat und Vorjahr, Tagesverlauf, Geräte, Solarstrom, Auffälligkeiten und Spartipps.
+- **Jeden Monat von selbst:** Nova fertigt den Bericht am Monatsanfang an, legt ihn dort ab und gibt Bescheid. War der PC aus, holt Nova das beim nächsten Start nach. Der Schalter dafür steht direkt beim Bericht.
+- **Auch im Chat:** „Erstell mir den Energiebericht für November“ legt das PDF in Downloads.
+- **Solarstrom richtig gezählt:** Antwortete ein PV-Messgerät kurz nicht, zählte Nova den Strom der Solarbank zusätzlich, sogar nachts. Das ist behoben, auch für schon aufgezeichnete Tage. Historie und Tarifkosten können sich dadurch leicht ändern.
+- Der Grundpreis wird in der Karte „Diesen Monat“ jetzt nach den Tagen des Monats aufgeteilt.
+
 ## 1.0.14 – 22.12.2026
 - **Nova hört jetzt auf „Hey Nova“** statt auf „Hey Jarvis“. Das Rufwort läuft wie bisher komplett auf deinem PC. Wer „Hey Jarvis“ behalten möchte, stellt es unter Einstellungen › Sprache & Stimme wieder um.
 

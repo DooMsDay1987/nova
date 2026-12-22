@@ -320,9 +320,10 @@ DRUCK_CSS = ("<style id=\"nova-druck\">@page{margin:16mm}@media print{html,body{
              "overflow:visible!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>")
 
 
-def als_pdf(index: Path, ziel: Path, browser: str):
+def als_pdf(index: Path, ziel: Path, browser: str, fuss: str = ""):
     """Druckt die Seite über das DevTools-Protokoll als PDF (A4). Der Befehl --print-to-pdf liefert bei
-    neuerem Edge ohne Fehlermeldung keine Datei – darum wie beim Vorschaubild über CDP."""
+    neuerem Edge ohne Fehlermeldung keine Datei – darum wie beim Vorschaubild über CDP.
+    fuss: HTML für die Fußzeile jeder Seite (pageNumber/totalPages als Klassen), leer = ohne."""
     import base64
     import json
     import os
@@ -380,7 +381,9 @@ def als_pdf(index: Path, ziel: Path, browser: str):
         warte(sek=1.0)      # Schriften/Skripte kurz fertig werden lassen
         r = warte(id_=sende("Page.printToPDF", printBackground=True, preferCSSPageSize=True,
                             paperWidth=8.27, paperHeight=11.69, marginTop=0.6, marginBottom=0.6,
-                            marginLeft=0.6, marginRight=0.6), sek=60)
+                            marginLeft=0.6, marginRight=0.6,
+                            **({"displayHeaderFooter": True, "headerTemplate": "<span></span>",
+                                "footerTemplate": fuss} if fuss else {})), sek=60)
         if not r or "result" not in r:
             raise RuntimeError("PDF wurde nicht erstellt")
         ziel.write_bytes(base64.b64decode(r["result"]["data"]))

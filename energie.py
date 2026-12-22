@@ -16,6 +16,7 @@ from pathlib import Path
 PV_RE = re.compile(r"^(pv|solar|bkw|balkonkraftwerk)\b", re.I)
 MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+SOLARBANK_KEY = "anker_solarbank"      # Ersatz-Zähler aus der Anker-Cloud (app._solarbank_eintrag)
 
 
 def ist_pv(e):
@@ -38,6 +39,12 @@ class Energie:
             CREATE TABLE IF NOT EXISTS zaehler (
                 geraet TEXT PRIMARY KEY, name TEXT, raum TEXT, pv INTEGER,
                 aenergy REAL, ret REAL, ts REAL);
+            -- Die Solarbank ist nur der Ersatz, wenn es kein eigenes PV-Messgerät gibt. An Tagen, an denen ein eigenes
+            -- PV-Messgerät gezählt hat, steckt ihr Strom dort schon drin und darf nicht doppelt in die Auswertung.
+            CREATE TEMP VIEW stunden_echt AS SELECT s.* FROM stunden s WHERE s.geraet <> 'anker_solarbank'
+                OR NOT EXISTS (SELECT 1 FROM stunden p JOIN zaehler z ON z.geraet = p.geraet
+                    WHERE z.pv = 1 AND p.geraet <> 'anker_solarbank' AND p.erzeugung_wh > 0
+                    AND p.stunde BETWEEN substr(s.stunde, 1, 10) || ' 00' AND substr(s.stunde, 1, 10) || ' 23');
         """)
         self.db.commit()
 
@@ -137,7 +144,7 @@ class Energie:
         with self.lock:
             rows = self.db.execute("""SELECT s.stunde, s.geraet, s.verbrauch_wh, s.erzeugung_wh,
                     COALESCE(z.name, s.geraet), COALESCE(z.raum, '')
-                FROM stunden s LEFT JOIN zaehler z ON z.geraet = s.geraet
+                FROM stunden_echt s LEFT JOIN zaehler z ON z.geraet = s.geraet
                 WHERE s.stunde >= ? AND s.stunde < ?""", (f"{start.isoformat()} 00", f"{ende.isoformat()} 00")).fetchall()
 
         balken = {k: [0.0, 0.0] for k in schluessel}
@@ -234,6 +241,45 @@ class Energie:
             z.append(f"(Aufzeichnung seit {seit}; Geräte ohne Messung fehlen.)")
         return "\n".join(z)
 
+    # ------------------------------------------------------------ Rohdaten für den Energiebericht (bericht.py)
+    def zeilen(self, von: dt.date, bis: dt.date):
+        """Alle Stundenwerte von 'von' bis vor 'bis': (stunde, key, verbrauch_wh, erzeugung_wh, name, raum, pv)."""
+        with self.lock:
+            return self.db.execute("""SELECT s.stunde, s.geraet, s.verbrauch_wh, s.erzeugung_wh,
+                    COALESCE(z.name, s.geraet), COALESCE(NULLIF(z.raum, ''), 'Ohne Raum'), COALESCE(z.pv, 0)
+                FROM stunden_echt s LEFT JOIN zaehler z ON z.geraet = s.geraet
+                WHERE s.stunde >= ? AND s.stunde < ? ORDER BY s.stunde""",
+                                   (f"{von.isoformat()} 00", f"{bis.isoformat()} 00")).fetchall()
+
+    def monatssummen(self):
+        """{"2026-12": (verbrauch_wh, erzeugung_wh)} für alle Monate mit Messwerten."""
+        with self.lock:
+            rows = self.db.execute("""SELECT substr(stunde, 1, 7), SUM(verbrauch_wh), SUM(erzeugung_wh)
+                FROM stunden_echt GROUP BY 1 HAVING SUM(verbrauch_wh) + SUM(erzeugung_wh) > 0 ORDER BY 1""").fetchall()
+        return {m: (v or 0.0, e or 0.0) for m, v, e in rows}
+
+    def erste_stunde(self):
+        with self.lock:
+            r = self.db.execute("SELECT MIN(stunde) FROM stunden").fetchone()
+        return dt.datetime.strptime(r[0], "%Y-%m-%d %H") if r and r[0] else None
+
+    def letzte_ablesung(self):
+        """Unix-Zeit, zu der zuletzt irgendein Gerät abgelesen wurde (oder 0)."""
+        with self.lock:
+            r = self.db.execute("SELECT MAX(ts) FROM zaehler").fetchone()
+        return float(r[0] or 0) if r else 0.0
+
+    def geraete_ohne_zaehler(self):
+        """Namen der Geräte, deren Verbrauch aus Leistung × Zeit hochgerechnet wird."""
+        with self.lock:
+            return [r[0] for r in self.db.execute("SELECT name FROM zaehler WHERE aenergy IS NULL ORDER BY name")]
+
+    def eigenes_pv(self, keys):
+        """Ist eins dieser (eingerichteten) Geräte als PV-Messgerät bekannt – auch wenn es gerade nicht antwortet?"""
+        with self.lock:
+            pv = {r[0] for r in self.db.execute("SELECT geraet FROM zaehler WHERE pv = 1 AND geraet <> ?", (SOLARBANK_KEY,))}
+        return bool(pv & set(keys))
+
     def erster_tag(self):
         with self.lock:
             r = self.db.execute("SELECT MIN(stunde) FROM stunden").fetchone()
@@ -286,7 +332,7 @@ class Energie:
             return 0.0, 0.0, 0.0
         a, b = von.strftime("%Y-%m-%d %H"), bis.strftime("%Y-%m-%d %H")
         with self.lock:
-            rows = self.db.execute("""SELECT stunde, SUM(verbrauch_wh), SUM(erzeugung_wh) FROM stunden
+            rows = self.db.execute("""SELECT stunde, SUM(verbrauch_wh), SUM(erzeugung_wh) FROM stunden_echt
                 WHERE stunde >= ? AND stunde <= ? GROUP BY stunde""", (a, b)).fetchall()
         netz = verbr = erz = 0.0
         jetzt_stunde = dt.datetime.now().strftime("%Y-%m-%d %H")
@@ -351,7 +397,9 @@ class Energie:
             if preis:
                 kosten = netz / 1000 * float(preis)
                 if grund:
-                    kosten += float(grund) * 12 / 365 * (dauer.total_seconds() / 86400)
+                    tage = dauer.total_seconds() / 86400      # Monat: genau der Monatspreis, sonst Jahresschnitt pro Tag
+                    kosten += float(grund) * (tage / calendar.monthrange(heute.year, heute.month)[1] if zid == "monat"
+                                              else tage * 12 / 365)
                 kosten = round(kosten, 2)
             karten.append({
                 "id": zid, "label": label, "kwh": round(netz / 1000, 2), "kosten": kosten,

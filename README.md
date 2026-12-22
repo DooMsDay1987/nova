@@ -134,6 +134,12 @@ nachgetragen. Für Kosten in `config.json` ergänzen:
   "energie": { "preis_kwh": 0.35, "einspeiseverguetung_kwh": 0.08 },
 ```
 
+Den Strompreis kannst du auch direkt eintragen: Smart Home → Übersicht → Tarifkosten.
+
+**Energiebericht:** In der Historie öffnet der Knopf **Energiebericht** die Monatsauswertung als PDF. Den laufenden Monat
+gibt es als Zwischenstand. Am Monatsanfang fertigt Nova den Bericht für den letzten Monat selbst an (abschaltbar) und
+legt ihn im Ordner `berichte/` ab. Für das PDF braucht Nova Edge oder Chrome.
+
 **Shelly/Tasmota mit Passwort:** im Gerät in `geraete.json` `"user"` und `"passwort"` ergänzen.
 
 **Alexa:** Alexa hat keine lokale Schnittstelle, die Nova nutzen könnte. Viele „Alexa-Geräte“ sind

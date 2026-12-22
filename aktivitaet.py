@@ -58,6 +58,7 @@ def beschreibung(name, args):
         "klima_steuern": (f"Stellt das Klima ein: {_a(args, 'raum')}".strip(), "geraet"),
         "klima_status": ("Fragt die Klimageräte ab", "abfrage"),
         "stromkosten": ("Rechnet die Stromkosten aus", "abfrage"),
+        "energiebericht": ("Fertigt den Energiebericht an", "abfrage"),
         "solarbank_status": ("Fragt die Solarbank ab", "geraet"),
         "bild_erstellen": ("Ändert das Bild" if args.get("gleiche_basis") else "Malt ein Bild", "bild"),
     }

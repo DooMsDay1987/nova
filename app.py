@@ -38,6 +38,7 @@ from coder import Coder
 from home import Home, live as home_live, liste as home_liste, setze as home_setze, namen_holen, bearbeiten as home_bearbeiten
 from home import einschaltzustand, einschaltzustand_setzen
 from library import Library
+from bericht import EnergieBericht, monatsname
 from energie import Energie
 from gpu import GpuMonitor
 from aktivitaet import Aktivitaet
@@ -176,6 +177,8 @@ class Jarvis:
         self.energie = Energie(BASE, cfg)
         self.daikin = Daikin(BASE, self.log_threadsafe)
         self.tools.energie = self.energie
+        self.bericht = EnergieBericht(BASE, cfg, self.energie, self._pdf_browser, self.log_threadsafe)
+        self.tools.bericht = self._bericht_fuer_chat
         self.tools.daikin = self.daikin
         self.ollama_e = E.Ollama(cfg)
         self._gpu_info = None
@@ -894,14 +897,16 @@ class Jarvis:
 
     def _solarbank_eintrag(self, eintraege):
         """Die Solarbank zählt in der Cloud ihre Gesamterzeugung – als Zähler in die Energie-Historie übernehmen,
-        außer es gibt schon ein eigenes Messgerät für die Solaranlage (sonst wäre der Ertrag doppelt)."""
-        from energie import ist_pv
+        außer es gibt schon ein eigenes Messgerät für die Solaranlage (sonst wäre der Ertrag doppelt). Das gilt auch,
+        wenn das Messgerät gerade nicht antwortet: Es zählt selbst weiter und wird später nachgetragen."""
+        from energie import SOLARBANK_KEY, ist_pv
         d = self.anker.daten if self.anker and self.anker.eingerichtet else None
-        if not d or d.get("gesamt_kwh") is None or any(ist_pv(e) for e in eintraege if e.get("erreichbar")):
+        if not d or d.get("gesamt_kwh") is None or any(ist_pv(e) for e in eintraege) \
+                or self.energie.eigenes_pv(e.get("key") for e in eintraege):
             return []
         if not self.anker.stand or time.time() - self.anker.stand > 900:
             return []
-        return [{"key": "anker_solarbank", "name": d.get("name") or "Solarbank", "raum": "Solar", "art": "pv",
+        return [{"key": SOLARBANK_KEY, "name": d.get("name") or "Solarbank", "raum": "Solar", "art": "pv",
                  "erreichbar": True, "energie_wh": float(d["gesamt_kwh"]) * 1000, "ret_wh": None,
                  "leistung": -(d.get("solar_w") or 0)}]
 
@@ -1151,6 +1156,9 @@ class Jarvis:
             await self.set_status("wake", "lädt")
             await self.set_status("wake", await asyncio.to_thread(self.audio.load_wakeword))
             return f"Wake Word: {E.WAKEWORDS.get(wert, wert)}"
+        elif pfad == "energie.bericht_auto":
+            return ("Nova fertigt den Energiebericht jetzt jeden Monat selbst an." if wert
+                    else "Automatischer Energiebericht aus – herunterladen kannst du ihn weiter jederzeit.")
         elif pfad == "audio.input_device":
             self.audio.mikrofon_wechseln()
             return "Mikrofon gewechselt."
@@ -1430,6 +1438,36 @@ class Jarvis:
                 logger.info(f"Energie-Historie: {e}")
             await asyncio.sleep(60)
 
+    def _pdf_browser(self):
+        from designer import _browser
+        return _browser((self.cfg.get("design") or {}).get("browser", ""))
+
+    def _bericht_fuer_chat(self, monat):
+        """Werkzeug „energiebericht“: PDF in Downloads ablegen → (Pfad, Kurztext)."""
+        pfad = self.bericht.herunterladen(monat, _downloads(), _frei)
+        self._thread(self.broadcast({"type": "gespeichert", "ok": True, "pfad": str(pfad), "name": pfad.name}))
+        self._thread(self.broadcast(self.bericht.zustand()))
+        return pfad, self.bericht.kurztext(monat)
+
+    async def bericht_loop(self):
+        """Am Monatsanfang den Energiebericht für den abgelaufenen Monat anfertigen (war der PC aus: beim nächsten Start)."""
+        await asyncio.sleep(300)
+        while True:
+            warten = 1800
+            try:
+                if self.home.enabled and self.lib.plugin_on("haus"):
+                    for monat in await asyncio.to_thread(self.bericht.faellig):
+                        await asyncio.to_thread(self.bericht.erstellen, monat)
+                        kurz = await asyncio.to_thread(self.bericht.kurztext, monat)
+                        h = self.waechter.bericht(monat, f"Dein Energiebericht für {monatsname(monat)} ist fertig: {kurz}. "
+                                                         "Du findest ihn unter Smart Home › Historie.")
+                        await self.broadcast(await asyncio.to_thread(self.bericht.zustand))
+                        await self.hinweise_melden([h] if h else [])
+            except Exception as e:  # noqa: BLE001
+                logger.info(f"Energiebericht: {e}")
+                warten = 6 * 3600         # z. B. kein Edge/Chrome da – nicht alle halbe Stunde neu versuchen
+            await asyncio.sleep(warten)
+
     async def weather_loop(self):
         while True:
             try:
@@ -1476,6 +1514,7 @@ class Jarvis:
         asyncio.create_task(self.stats_loop())
         asyncio.create_task(self.weather_loop())
         asyncio.create_task(self.energie_loop())
+        asyncio.create_task(self.bericht_loop())
         asyncio.create_task(self.live_loop())
         asyncio.create_task(self.klima_loop())
         asyncio.create_task(self.szenen_loop())
@@ -2037,6 +2076,8 @@ def datei_speichern(msg):
         ziel = _frei(ziel_ordner, d.name + ".zip")
         shutil.make_archive(str(ziel.with_suffix("")), "zip", root_dir=d.parent, base_dir=d.name)
         return ziel
+    if msg.get("export") == "energiebericht":
+        return jarvis.bericht.herunterladen(str(msg.get("monat") or ""), ziel_ordner, _frei, neu=msg.get("neu") is True)
     if msg.get("export") in ("pdf", "docx", "md"):
         # Dokument als echte Datei – nicht der Arbeitsordner als ZIP
         import export_dok
@@ -2410,6 +2451,8 @@ async def ws_endpoint(ws: WebSocket):
                 await ws.send_json({"type": "gespeichert", "ok": bool(ziel), "pfad": str(ziel) if ziel else "",
                                     "name": ziel.name if ziel else "", "fehler": fehler,
                                     "auftrag": str(msg.get("auftrag", ""))[:40]})
+                if msg.get("export") == "energiebericht" and ziel:
+                    await jarvis.broadcast(await asyncio.to_thread(jarvis.bericht.zustand))
             elif kind == "download_zeigen":
                 f = Path(msg.get("pfad", "")).resolve()
                 if f.is_file() and f.parent == _downloads().resolve() and sys.platform == "win32":
@@ -2634,6 +2677,12 @@ async def ws_endpoint(ws: WebSocket):
             elif kind == "energie":
                 await ws.send_json(await asyncio.to_thread(jarvis.energie.verlauf, msg.get("zeitraum", "tag"),
                                                            msg.get("offset", 0)))
+            elif kind == "berichte":
+                await ws.send_json(await asyncio.to_thread(jarvis.bericht.zustand))
+            elif kind == "bericht_oeffnen":
+                f = await asyncio.to_thread(jarvis.bericht.fertig, str(msg.get("monat") or ""))
+                if f and sys.platform == "win32":
+                    os.startfile(str(f))   # noqa: S606 – nur Berichte aus dem eigenen Ordner, Monat ist geprüft
             elif kind == "home_alle":
                 if jarvis.lib.plugin_on("haus"):
                     ziel = [i for i, d in enumerate(jarvis.home.devices)

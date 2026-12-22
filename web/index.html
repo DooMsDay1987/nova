@@ -6,7 +6,7 @@
 <title>Nova</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/style.css?v=v109">
+<link rel="stylesheet" href="/static/style.css?v=v110">
 <script>try { var t = localStorage.getItem("jarvis.theme"); if (t === "hell" || t === "dunkel") document.documentElement.dataset.theme = t; } catch (e) {}</script>
 </head>
 <body data-state="idle">
@@ -386,7 +386,19 @@
             <b id="histTitel">Heute</b>
             <button type="button" class="x" id="histNext" aria-label="Später" disabled>›</button>
           </div>
+          <button type="button" class="tool" id="berBtn" aria-expanded="false" aria-controls="berSec"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 17v-3M12 17v-6M15 17v-4"/></svg>Energiebericht</button>
         </div>
+        <section class="ber" id="berSec" aria-labelledby="berTitel" hidden>
+          <h2 id="berTitel">Energiebericht als PDF</h2>
+          <p class="ber-t">Ausführliche Auswertung eines Monats: Kosten, Vergleich mit den Vormonaten, Tagesverlauf, Geräte, Solar, Auffälligkeiten und Spartipps.</p>
+          <div class="ber-wahl" id="berWahl">
+            <label for="berMonat">Monat</label><select class="e-sel" id="berMonat"></select>
+            <button type="button" class="tool pri" id="berLaden"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg>Als PDF herunterladen</button>
+          </div>
+          <p class="ber-t" id="berLeer" hidden>Noch keine Messwerte. Sobald Nova den Verbrauch deiner Geräte mitschreibt, kannst du hier den ersten Bericht laden.</p>
+          <div class="ber-auto"><div><b>Jeden Monat automatisch anfertigen</b><span>Nova legt den Bericht am Monatsanfang hier ab und gibt dir Bescheid.</span></div><span id="berAuto"></span></div>
+          <div id="berFertig" hidden><h3>Fertige Berichte</h3><ul class="ber-liste" id="berListe"></ul></div>
+        </section>
         <div class="kpis" id="kpis"></div>
         <div class="hcard">
           <div class="hleg"><span><i style="background:#5B7FE0"></i>Verbrauch</span><span><i style="background:#E0A800"></i>Erzeugung</span><span class="unit">Angaben in kWh</span></div>
@@ -563,6 +575,6 @@
     <div class="log" id="log"></div>
   </aside>
 </div>
-<script src="/static/app.js?v=v112"></script>
+<script src="/static/app.js?v=v113"></script>
 </body>
 </html>

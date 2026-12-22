@@ -383,6 +383,21 @@ svg:not(.flow) circle:not([fill]) { fill: none; stroke: currentColor; stroke-wid
 .gl { stroke: var(--line); stroke-width: 1; }
 .gl0 { stroke: var(--line2); stroke-width: 1.4; }
 .hleg .unit { margin-left: auto; color: var(--muted); }
+/* Energiebericht (PDF) */
+.ber { margin-top: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.ber h2 { margin: 0 0 4px; font: 500 20px var(--serif); }
+.ber h3 { margin: 16px 0 2px; font-size: 14px; font-weight: 600; }
+.ber-t { margin: 0; font-size: 13.5px; color: var(--ink2); max-width: 75ch; }
+.ber-wahl { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.ber-wahl label { font-size: 13.5px; color: var(--ink2); }
+.ber-auto { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ber-auto b { display: block; font-size: 14px; font-weight: 500; }
+.ber-auto div span { font-size: 13px; color: var(--muted); }
+.ber-liste { list-style: none; margin: 0; padding: 0; }
+.ber-liste li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.ber-liste li:first-child { border-top: 0; }
+.ber-liste li > span { flex: 1 1 180px; font-size: 14px; }
+.ber-liste small { display: block; font-size: 12.5px; color: var(--muted); }
 .gbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
 #homeGeraete .room:first-of-type h2 { margin-top: 22px; }
 
@@ -1059,6 +1074,7 @@ body.assi-auf { overflow: hidden; }
 .hw-txt { flex: 1; min-width: 0; }
 .hw-txt b { display: block; font-size: 13px; font-weight: 600; margin-bottom: 2px; }
 .hw-txt p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink2); }
+.hw-kn { margin-top: 8px; }
 .hw-zu { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
 .hw-zu:hover { background: var(--hover, rgba(127,127,127,.12)); color: var(--ink); }
 .hw-zu svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }

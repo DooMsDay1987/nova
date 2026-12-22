@@ -109,11 +109,39 @@
     if (!d.geraete.length) gl.appendChild(el("p", "fl-empty", "Noch keine Werte in diesem Zeitraum."));
     let note = d.seit ? `Nova schreibt seit ${new Date(d.seit).toLocaleDateString("de-DE")} mit.` : "Nova schreibt ab jetzt jede Minute mit – die ersten Werte erscheinen nach ein paar Minuten.";
     note += " Shellys mit eingebautem Zähler werden auch nachgetragen, wenn der PC aus war.";
-    if (d.kosten == null) note += " Kosten siehst du, wenn du in config.json unter „energie“ deinen Strompreis einträgst.";
+    if (d.kosten == null) note += " Kosten siehst du, wenn du unter Übersicht › Tarifkosten deinen Strompreis einträgst.";
     $("histNote").textContent = note;
   }
 
   function ladeHist() { send({ type: "energie", zeitraum: histZeit, offset: histOffset }); }
+
+  // Energiebericht (PDF): Monat wählen, Automatik, fertige Berichte (bericht.py)
+  const berichtLaden = (monat, neu) => send({ type: "datei_speichern", export: "energiebericht", monat, neu: !!neu });
+  function berichtAuf(auf) {
+    $("berSec").hidden = !auf; $("berBtn").setAttribute("aria-expanded", String(auf));
+    if (auf) send({ type: "berichte" });
+  }
+  function renderBerichte(m) {
+    const s = $("berMonat"), alt = s.value;
+    s.innerHTML = "";
+    m.monate.forEach((x) => { const o = el("option", "", x.name + (x.laufend ? " (bis heute)" : "")); o.value = x.monat; s.appendChild(o); });
+    if (m.monate.some((x) => x.monat === alt)) s.value = alt;
+    $("berWahl").hidden = !m.monate.length; $("berLeer").hidden = !!m.monate.length;
+    $("berAuto").replaceChildren(eSchalter("energie.bericht_auto", m.auto, "Energiebericht jeden Monat automatisch anfertigen"));
+    const fertig = m.monate.filter((x) => x.fertig), ul = $("berListe");
+    $("berFertig").hidden = !fertig.length; ul.innerHTML = "";
+    fertig.forEach((x) => {
+      const li = el("li"), t = el("span", "", x.name);
+      t.appendChild(el("small", "", `${kwh(x.kwh)} kWh · erstellt am ${new Date(x.erstellt).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })}`));
+      li.appendChild(t);
+      [["Öffnen", "", () => send({ type: "bericht_oeffnen", monat: x.monat })], ["Herunterladen", "", () => berichtLaden(x.monat)],
+        ["Neu erstellen", "Mit den aktuellen Messwerten und deinem jetzigen Tarif neu anfertigen", () => berichtLaden(x.monat, true)]].forEach(([text, tipp, fn]) => {
+        const b = el("button", "tool e-klein", text); b.type = "button"; b.setAttribute("aria-label", `${text}: Energiebericht ${x.name}`); if (tipp) b.title = tipp;
+        b.addEventListener("click", fn); li.appendChild(b);
+      });
+      ul.appendChild(li);
+    });
+  }
   const ARTEN = [["licht", "Licht"], ["steckdose", "Steckdose"], ["schalter", "Schalter"], ["messgeraet", "Messgerät"], ["pv", "Solar (PV)"]];
 
   function editForm(e) {
@@ -2566,14 +2594,18 @@
   }
 
   // Hinweise, die Nova von selbst meldet (Festplatte voll, ungewöhnlicher Verbrauch, Gerät offline)
-  const HW_IC = { festplatte: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 14h.01M11 14h6"/>',
+  const HW_IC = { bericht: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 17v-3M12 17v-6M15 17v-4"/>', festplatte: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 14h.01M11 14h6"/>',
     verbrauch: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>', offline: '<path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><path d="M3 3l18 18"/>' };
   function hinweisKarte(h) {
     let box = $("hinweise");
     if (!box) { box = el("div", "hinweise"); box.id = "hinweise"; box.setAttribute("role", "region"); box.setAttribute("aria-label", "Hinweise von Nova"); document.body.appendChild(box); }
     const k = el("div", "hw-karte"); k.setAttribute("role", "alert");
     const ic = el("span", "hw-ic"); ic.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">${HW_IC[h.art] || HW_IC.verbrauch}</svg>`;
-    const txt = el("div", "hw-txt"); txt.append(el("b", "", "Hinweis"), el("p", "", h.text));
+    const txt = el("div", "hw-txt"); txt.append(el("b", "", h.art === "bericht" ? "Energiebericht" : "Hinweis"), el("p", "", h.text));
+    if (h.art === "bericht" && h.monat) {
+      const b = el("button", "tool e-klein hw-kn", "Öffnen"); b.type = "button";
+      b.addEventListener("click", () => { send({ type: "bericht_oeffnen", monat: h.monat }); k.remove(); }); txt.appendChild(b);
+    }
     const zu = el("button", "hw-zu"); zu.type = "button"; zu.setAttribute("aria-label", "Hinweis schließen"); zu.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
     zu.addEventListener("click", () => k.remove());
     k.append(ic, txt, zu); box.prepend(k);
@@ -4536,6 +4568,7 @@
           break;
         case "live": scrollHalten(() => liveUpdate(m)); break;
         case "live_pause": livePausiert = true; break;
+        case "berichte": renderBerichte(m); break;
         case "energie": if (m.zeitraum === histZeit && m.offset === histOffset) renderHist(m); break;
         case "home_namen": {
           const n = $("homeNote"), a = m.aenderungen || [], det = (m.details || []).filter((x) => x.info !== "schon aktuell");
@@ -5194,6 +5227,8 @@
   tabs("histZeit", (t) => { histZeit = t; histOffset = 0; ladeHist(); });
   $("histPrev").addEventListener("click", () => { histOffset++; ladeHist(); });
   $("histNext").addEventListener("click", () => { if (histOffset > 0) { histOffset--; ladeHist(); } });
+  $("berBtn").addEventListener("click", () => berichtAuf($("berSec").hidden));
+  $("berLaden").addEventListener("click", () => { if ($("berMonat").value) berichtLaden($("berMonat").value); });
   new ResizeObserver(() => { if (histDaten && homeTab === "historie" && view === "home") histChart($("histChart"), histDaten); }).observe($("histSec"));
   $("allOff").addEventListener("click", () => send({ type: "home_alle", art: "licht", an: false }));
   $("homeNames").addEventListener("click", () => { $("homeNames").disabled = true; send({ type: "home_namen" }); });
@@ -6296,11 +6331,11 @@
   // Downloads/Exporte: send() meldet sie hier an, „gespeichert“ meldet sie fertig
   const DL_TITEL = { pptx: "PowerPoint wird erstellt", folien_pdf: "PDF der Folien wird erstellt", pdf: "PDF wird erstellt",
     docx: "Word-Datei wird erstellt", md: "Markdown wird gespeichert", xlsx: "Excel-Datei wird erstellt",
-    csv: "CSV wird gespeichert", json: "JSON wird gespeichert", png: "Bild wird erstellt" };
+    csv: "CSV wird gespeichert", json: "JSON wird gespeichert", png: "Bild wird erstellt", energiebericht: "Energiebericht wird erstellt" };
   function dlStart(obj) {
     const id = "dl" + (++dlNr); obj.auftrag = id;
     const d = obj.entwurf && lib && lib.entwuerfe ? lib.entwuerfe.find((x) => x.name === obj.entwurf) : null;
-    aufgabe(id, { titel: DL_TITEL[obj.export] || "ZIP wird erstellt", text: d ? d.titel || artTitel(d.name) : obj.entwurf || "" });
+    aufgabe(id, { titel: DL_TITEL[obj.export] || "ZIP wird erstellt", text: d ? d.titel || artTitel(d.name) : obj.entwurf || (obj.monat ? new Date(obj.monat + "-01T12:00").toLocaleDateString("de-DE", { month: "long", year: "numeric" }) : "") });
   }
   function dlFertig(m) {
     const a = aufgaben.get(m.auftrag);

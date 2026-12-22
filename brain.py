@@ -477,7 +477,7 @@ class Brain:
             "beantwortest du mit server_wissen – nur mit dem, was dort steht. "
             "Allgemeine Wissensfragen (Begriffe, Geografie, Geschichte, Technik) schlägst du mit wikipedia nach, "
             "wenn du dir nicht ganz sicher bist. Verlauf von Strom und Solar (gestern, letzte Woche, Monat) liefert "
-            "energie_verlauf, Novas automatische Hinweise liefert hinweise_lesen. "
+            "energie_verlauf, einen Energiebericht als PDF fertigt energiebericht an, Novas automatische Hinweise liefert hinweise_lesen. "
             "Dateien (Anhänge im Chat oder auf dem PC) liest du mit datei_lesen, Bilder mit bild_ansehen; in Tabellen "
             "rechnest du NIE selbst, sondern mit tabelle_auswerten. "
             "Für Menüs und Oberflächen nutzt du ui_entwerfen, für Änderungen daran ui_aendern, zum Zurücknehmen "

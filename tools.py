@@ -59,7 +59,7 @@ TOOL_PLUGIN = {
     **{n: "alltag" for n in ("timer", "notiz_speichern", "notizen_lesen")},
     **{n: "coding" for n in ("fivem_script_erstellen", "fivem_wissen", "server_wissen", "ui_zeigen", "code_pruefen", "code_suchen", "ui_entwerfen", "ui_aendern",
                              "ui_rueckgaengig", "native_suchen")},
-    **{n: "haus" for n in ("geraet_schalten", "geraete_status", "stromkosten", "energie_verlauf", "klima_steuern",
+    **{n: "haus" for n in ("geraet_schalten", "geraete_status", "stromkosten", "energie_verlauf", "energiebericht", "klima_steuern",
                            "klima_status", "solarbank_status", "szene_starten", "szene_anlegen", "zeitplan_anlegen",
                            "zeitplaene_zeigen")},
 }
@@ -167,6 +167,7 @@ class Tools:
         self.recherche = None  # Internet-Recherche (recherche.Recherche), wird von app.py gesetzt
         self.web_gelesen = False  # wird pro Anfrage zurückgesetzt (brain.ask)
         self.on_anrede = None     # Rückruf, wenn sich die Anrede ändert (app.py)
+        self.bericht = None       # Funktion(monat) → Pfad: Energiebericht als PDF in Downloads, wird von app.py gesetzt
         self.energie = None       # energie.Energie (Tarifkosten), wird von app.py gesetzt
         self.daikin = None        # daikin.Daikin (Klimageräte), wird von app.py gesetzt
         self.bilder = None        # bilder.BildGenerator, wird von app.py gesetzt
@@ -295,6 +296,13 @@ class Tools:
                                                              "letzte Woche …), 2 = vorletzter …"},
                  "geraet": {"type": "string", "description": "Gerätename oder Raum, leer = alles"}},
                 ["zeitraum"]),
+            _fn("energiebericht",
+                "Fertigt den ausführlichen Energiebericht eines Monats als PDF an und legt ihn in Downloads ab. NUR wenn der "
+                "Nutzer ausdrücklich einen Bericht oder ein PDF zum Strom/zur Energie will – für einzelne Zahlen "
+                "stattdessen energie_verlauf oder stromkosten.",
+                {"monat": {"type": "string", "description": "so wie der Nutzer ihn nennt: 'November', 'Januar 2025', "
+                                                            "'letzter Monat', 'dieser Monat' (= Zwischenstand)"}},
+                ["monat"]),
             _fn("hinweise_lesen",
                 "Liest Novas automatische Hinweise der letzten 48 Stunden (Festplatte fast voll, ungewöhnlich hoher "
                 "Stromverbrauch, Gerät nicht erreichbar). Für 'Gibt es was Neues?', 'Ist alles in Ordnung?'."),
@@ -1532,6 +1540,27 @@ class Tools:
             vorher = 0
         return self.energie.als_text(z, vorher, str(geraet or "").strip()) + \
             "\nNenne nur, was gefragt ist, kurz und gesprochen."
+
+    def energiebericht(self, monat=""):
+        if not self.bericht or not self.energie:
+            return "Der Energiebericht ist hier nicht verfügbar."
+        import bericht as B
+        da = list(self.energie.monatssummen())
+        if not da:
+            return "Es sind noch keine Verbrauchswerte aufgezeichnet, darum gibt es noch keinen Bericht."
+        if str(monat or "").strip():
+            ziel = B.monat_aus_text(monat)
+            if not ziel:
+                return f"Welcher Monat „{monat}“ sein soll, ist unklar. Frag den Nutzer kurz nach dem Monat."
+        else:       # ohne Angabe: der letzte volle Monat, sonst der laufende
+            ziel = B.monat_aus_text("letzter")
+            ziel = ziel if ziel in da else da[-1]
+        try:
+            pfad, kurz = self.bericht(ziel)
+        except B.BerichtFehler as e:
+            return f"{e} Aufgezeichnet ist der Zeitraum von {B.monatsname(da[0])} bis {B.monatsname(da[-1])}."
+        return (f"Fertig: „{pfad.name}“ liegt im Download-Ordner. Inhalt kurz: {kurz}. "
+                "Sag das in ein bis zwei Sätzen, ohne weitere Zahlen dazuzuerfinden.")
 
     # ------------------------------------------------------------------ Dateien
     def _datei_finden(self, datei, ordner=""):
