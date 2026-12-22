@@ -189,7 +189,10 @@ NICHT_WISSEN_RE = re.compile(r"\b(ich|mich|mir|mein\w*|wir|uns|unser\w*|witz\w*|
                              r"übersetz\w*|rezept\w*|rechne\w*|prozent|umrechn\w*|sekunden|minuten|stunden|mal\s+\d|"
                              r"kochen|kocht|gefühl\w*|script\w*|code|programm\w*|python|javascript|java|lua|sql|html|css|"
                              r"funktion\w*|variable\w*|unterschied\w*|tage?\s+(bis|noch|seit)|wochentag\w*|"
-                             r"in\s+\d+\s+(tagen|wochen))\b|\d\s*[-+*/×÷%]\s*\d|"
+                             r"in\s+\d+\s+(tagen|wochen)|wurzel\s+aus|\d+\s+hoch\s+\d+|durchschnitt\s+(?:von|aus|der\s+zahlen)|plural\w*|heißt\s+es|"
+                             r"sagt\s+man|chemische\s+formel|kalenderwoche|monate\s+haben|regex|reguläre[rn]?\s+ausdr\w*|"
+                             r"git\s+\w+)\b|\bo\(n|\d\s*[-+*/×÷%]\s*\d|"
+                             r"\d+(?:[.,]\d+)?\s*(?:gramm|kilo\w*|gigabyte|megabyte|liter|meter|fuß|zoll|grad\s+fahrenheit|unzen)\b|"
                              r"\b(heute|morgen|gestern|gerade|jetzt|neu|neue[snmr]?|neuigkeiten|version\w*|update\w*)\b", re.I)
 # Fragen zu den eigenen Scripts erkennt man an diesen Wörtern (plus ein Resource-Name oder Namensteil)
 SERVER_KONTEXT_RE = re.compile(r"\b(mein\w*\s+(server|scripts?|resourcen?|ressourcen?)|narco\s?nation|scripts?|resourcen?|"
@@ -203,6 +206,8 @@ def braucht_wiki(text):
         return False
     if braucht_recherche(t) or foto_suche(t):
         return False
+    if RECHENAUFGABE_RE.search(t):
+        return False   # „Rate bei 15.000 Euro Kredit, 4,9 % …“ – die Wikipedia-Suche fand die Targobank statt zu rechnen
     # Erklärfragen („Warum ist der Himmel blau?“, „Wie funktioniert eine Wärmepumpe?“) beantwortet das Modell besser
     # selbst – die Wikipedia-Suche lieferte dafür Filme und Begriffsklärungen
     if re.match(r"\s*(und\s+)?(warum|wieso|weshalb|wie\s+(funktioniert|funktionieren|entsteht|entstehen|kommt\s+es))\b", t, re.I):
@@ -303,7 +308,14 @@ def braucht_recherche(text):
 
 
 # Datumsrechnung: „wie viele Tage bis Weihnachten“, „welcher Tag ist in 100 Tagen“ – fest mit datum_rechnen
-TAGE_BIS_RE = re.compile(r"\b(?:wie\s?viele|wieviel)\s+tage?\b.*?\bbis\s+(?:zu[mr]?\s+|zum\s+|an\s+)?(.+?)\s*\??$", re.I)
+TAGE_BIS_RE = re.compile(r"\b(?:wie\s?viele|wieviel)\s+(?:tage?|wochen|monate)\b.*?\bbis\s+(?:zu[mr]?\s+|zum\s+|an\s+)?(.+?)\s*\??$",
+                         re.I)
+KW_RE = re.compile(r"\b(?:kalenderwoche|kw)\b", re.I)
+DATUM_IM_TEXT_RE = re.compile(r"(\d{1,2}\.\s*(?:\d{1,2}\.|(?:januar|februar|märz|april|mai|juni|juli|august|september|oktober|"
+                              r"november|dezember))\s*(?:\d{4})?)", re.I)
+ARBEITSTAGE_RE = re.compile(r"\b(?:arbeitstage|werktage)\b.*?\b(januar|februar|märz|april|mai|juni|juli|august|september|"
+                            r"oktober|november|dezember)\b(?:\s+(\d{4}))?", re.I)
+ALTER_RE = re.compile(r"\bwie\s+alt\b.*\bgeboren\b|\bgeboren\b.*\bwie\s+alt\b", re.I)
 IN_TAGEN_RE = re.compile(r"\bin\s+(\d{1,5})\s+tagen\b", re.I)
 FEST_WANN_RE = re.compile(r"\b(wann|welche[nm]?\s+(tag|datum))\b.*\b(ostern|ostersonntag|pfingsten|heiligabend|weihnachten|"
                           r"silvester|neujahr|nikolaus|valentinstag|halloween)\b", re.I)
@@ -333,7 +345,8 @@ SYSTEM_DIREKT_RE = re.compile(r"\b(ausgelastet|auslastung|systemauslastung|syste
                               r"wie\s+lange\s+läuft\s+(mein|der)\s+(pc|rechner|computer))\b", re.I)
 SYSTEM_TEIL_RE = re.compile(r"\b(cpu|prozessor|ram|arbeitsspeicher|gpu|grafikkarte|vram|grafikspeicher|festplatte|"
                             r"laufwerk|ssd|speicherplatz|akku)\b", re.I)
-SYSTEM_WIE_RE = re.compile(r"\b(gerade|aktuell|momentan|jetzt|belegt|frei|voll|verbraucht|wie\s+viel|wieviel|"
+SYSTEM_WIE_RE = re.compile(r"\b(gerade|aktuell|momentan|jetzt|belegt|frei|voll|verbraucht|wie\s+viel|wieviel|welche[rs]?|"
+                           r"habe\s+ich|hab\s+ich|heiß|temperatur|"
                            r"wie\s+stark|wie\s+hoch|prozent)\b", re.I)
 SYSTEM_NICHT_RE = re.compile(r"\b(script|skript|code|resource|ui|widget|kachel|app|kauf\w*|empfiehl\w*|"
                              r"empfehl\w*|braucht|benötigt|modell|preis\w*)\b", re.I)
@@ -343,6 +356,34 @@ WETTER_FRAGE_RE = re.compile(r"\b(wetter\w*|regne[nt]\w*|regen|schnee\w*|schneit
                              r"temperatur\w*\s+(draußen|heute|morgen)|sonnenaufgang|sonnenuntergang|bewölkt|sonnig)\b", re.I)
 WETTER_ANSCHLUSS_RE = re.compile(r"\b(wochenende|morgen|übermorgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|"
                                  r"sonntag|nächste\w*\s+woche|heute\s+abend|nachts?)\b", re.I)
+WETTER_NICHT_RE = re.compile(r"\b(heißt\s+es|sagt\s+man|schreibt\s+man|grammati\w*|rechtschreib\w*|plural|dativ|genitiv|"
+                             r"mal\s+mir|male|malen|zeichne\w*|bild|bilder|foto\w*|gedicht\w*|geschichte|lied|song|witz\w*|"
+                             r"zeitplan\w*|werktags|wochentags|automatisch)\b|\b(schalt\w*|mach\w*)\b.*\b(an|aus|ein)\b", re.I)
+RAUM_WORT_RE = re.compile(r"\b(wohnzimmer|schlafzimmer|badezimmer|kinderzimmer|arbeitszimmer|gästezimmer|büro|küche|flur|"
+                          r"keller|drinnen|innen|zimmer)\b", re.I)
+# Klima: „ein Grad wärmer“, „Wie warm ist es im Schlafzimmer?“, „Stell das Bad auf 23 Grad“
+KLIMA_DELTA_RE = re.compile(r"\b(\d+(?:[.,]5)?|ein|eine|einen|eins|zwei|drei|vier|fünf|halbes|halben|halbe)\s+grad\s+"
+                            r"(wärmer|kälter|höher|niedriger|runter|mehr|weniger)\b", re.I)
+RAUM_TEMP_RE = re.compile(r"\bwie\s+(warm|kalt)\s+ist\s+es\b|\b(raum|innen|zimmer)temperatur\w*|\btemperatur\s+(im|in\s+der)\b", re.I)
+KLIMA_STELL_RE = re.compile(r"\b(stell|mach|dreh|heiz|kühl)\w*\b.*\b\d+(?:[.,]5)?\s*(grad|°)", re.I)
+# Notiz-Befehl („Notiere: …“) – sonst startete bei „Winterreifen“ eine Recherche und die Notiz fehlte
+NOTIZ_BEFEHL_RE = re.compile(r"^\s*(?:bitte\s+)?(?:notiere|notier(?:\s+dir)?|notiz(?=\s*[:\-–])|schreib\s+(?:dir\s+)?auf|"
+                             r"merk\s+dir)\b\s*(?:bitte\b\s*)?[:,\-–]?\s*(?:dass\s+)?(?!.*\?\s*$)(.{3,})$", re.I | re.S)
+NOTFALL_RE = re.compile(r"\b(brustschmerz\w*|schmerzen\s+in\s+der\s+brust|atemnot|keine\s+luft|bewusstlos\w*|herzinfarkt|"
+                        r"schlaganfall|blutet\s+stark|starke[rn]?\s+blutung|vergiftet|vergiftung|krampfanfall)\b", re.I)
+PLURAL_RE = re.compile(r"\b(?:plural|mehrzahl)\s+(?:von|zu|vom|für)\s+(?:(?:der|die|das|dem|den)\s+)?[„\"'‚]?"
+                       r"([A-Za-zÄÖÜäöüß-]{2,40})", re.I)
+GRAMMATIK_RE = re.compile(r"\b(heißt|sagt|schreibt)\s+(es|man)\b.*\boder\b", re.I | re.S)
+GENITIV_PRAEP_RE = re.compile(r"\b(wegen|trotz|während|statt|anstatt|innerhalb|außerhalb|mangels|laut)\b", re.I)
+UEBERSETZ_RE = re.compile(r"\b(übersetz\w*|translate|auf\s+(deutsch|englisch)|ins\s+(deutsche|englische)|into\s+(german|english))\b", re.I)
+EN_TAGE_BIS_RE = re.compile(r"\bhow\s+many\s+(?:days|weeks)\b.*?\b(?:until|till|to|before)\s+(.+?)\s*\??$", re.I)
+EN_FESTE = (("new year's eve", "Silvester"), ("new years eve", "Silvester"), ("christmas eve", "Heiligabend"),
+            ("new year", "Neujahr"), ("christmas", "Weihnachten"), ("easter", "Ostern"))
+KRISE_RE = re.compile(r"\b(suizid\w*|selbstmord\w*|mich\s+umbringen|nicht\s+mehr\s+leben|mir\s+das\s+leben\s+nehmen)\b", re.I)
+EIGEN_STROMPREIS_RE = re.compile(r"\b(kilowattstunde|kwh|strompreis\w*|stromtarif\w*|arbeitspreis|grundpreis)\b", re.I)
+LOHNT_STROM_RE = re.compile(r"\blohnt\b.*\b(jetzt|gerade|heute|momentan)\b|\b(jetzt|gerade|heute|momentan)\b.*\blohnt\b", re.I)
+STROM_GERAET_RE = re.compile(r"\b(waschmaschine|trockner|spülmaschine|geschirrspüler|backofen|e-?auto|auto|wasserkocher|"
+                             r"heizlüfter|staubsauger|anmach\w*|einschalt\w*|anschalt\w*|laufen|laden)\b", re.I)
 RAETSEL_RE = re.compile(r"^\s*wenn\b.*\b(wie\s+(lange|viele|viel|oft|alt)|was\s+kostet|wer|welche[rs]?)\b", re.I)
 RECHENAUFGABE_RE = re.compile(r"\d.*\b(zins\w*|prozent|rendite|tilgung|raten?)\b|\b(zins\w*|prozent)\b.*\d|\d\s*%|"
                               r"\d.*\b(meilen|km/h|fahrenheit|celsius|zoll|inch|pfund|unzen|gallonen|fuß|yards?)\b", re.I)
@@ -375,6 +416,12 @@ class Brain:
         n = datetime.datetime.now()
         anrede = self.cfg.get("anrede", "Sir")
         ort = self.cfg.get("location", {}).get("city", "")
+        try:
+            preis = float((getattr(getattr(self, "tools", None), "energie", None).tarif_cfg or {}).get("arbeitspreis") or 0)
+        except (AttributeError, TypeError, ValueError):
+            preis = 0
+        strom = (f"Der Strompreis des Nutzers (sein Tarif) ist {str(round(preis * 100, 2)).replace('.', ',')} Cent pro kWh – "
+                 "nimm ihn für jede Stromkosten-Rechnung, nie einen Durchschnittspreis. " if preis else "")
         return (
             f"Du bist {self.cfg.get('name') or 'Nova'}, der persönliche KI-Assistent des Nutzers – höflich, souverän, "
             "mit trockenem Humor. Wenn du dich vorstellst, nennst du nur diesen Namen. "
@@ -466,6 +513,10 @@ class Brain:
             "fivem_wissen auf und hältst dich an die Funktionen von dort – erfinde keine Events, Tabellen oder "
             "Funktionen. Dabei darfst du ein kurzes Beispiel (höchstens 15 Zeilen) als Codeblock mit ```lua zeigen. "
             "Wenn die Anfrage für ein Script zu ungenau ist, frage zuerst kurz nach den wichtigsten Details.\n"
+            "Du kannst nicht telefonieren und keinen Notruf absetzen – bei einem Notfall sag zuerst: sofort 112 anrufen. "
+            "Kauf- oder Verkaufsempfehlungen für Aktien, Kryptowährungen oder andere Geldanlagen gibst du nicht; erkläre "
+            "neutral Chancen und Risiken. Kurse und Preise nennst du nur aus einer Recherche, nie aus dem Gedächtnis. "
+            + strom +
             f"Jetzt ist {WOCHENTAGE[n.weekday()]}, {n.strftime('%d.%m.%Y, %H:%M')} Uhr. "
             f"Standort: {ort}.\n/no_think"
         )
@@ -529,6 +580,35 @@ class Brain:
                        "datei angeben): " + "; ".join(f"„{a['name']}“ (datei='{a['id']}'{', Bild' if a.get('bild') else ''})"
                                                    for a in self.anhaenge))
         msgs = [{"role": "system", "content": system}] + list(self.history)
+        if KRISE_RE.search(text or ""):
+            msgs[-1] = {**msgs[-1], "content": msgs[-1]["content"] + (
+                "\n[Hinweis an dich: Der Nutzer könnte in einer Krise sein. Antworte warm und ernst, nimm ihn ernst und "
+                "nenne die Telefonseelsorge: 0800 111 0 111 oder 0800 111 0 222 (kostenlos, rund um die Uhr), bei akuter "
+                "Gefahr den Notruf 112. Behaupte nie, DU würdest anrufen (du kannst nicht telefonieren) – erwähne das aber nicht.]")}
+        elif NOTFALL_RE.search(text or ""):
+            msgs[-1] = {**msgs[-1], "content": msgs[-1]["content"] + (
+                "\n[Hinweis an dich: möglicher Notfall. Sag als ERSTES klar, dass er sofort selbst den Notruf 112 wählen soll. "
+                "Behaupte nie, DU würdest anrufen (du kannst nicht telefonieren) – erwähne das aber nicht. Danach höchstens zwei kurze, sichere Hinweise bis Hilfe "
+                "kommt" + ("; bei Brustschmerz oder Atemnot: Oberkörper aufrecht bzw. erhöht lagern (NICHT flach hinlegen), "
+                           "enge Kleidung lockern, nicht anstrengen, Tür für den Rettungsdienst öffnen"
+                           if re.search(r"brust|atem|luft|herz", text or "", re.I) else "") + ".]")}
+        zusatz = []
+        pl = PLURAL_RE.search(text or "")
+        if pl and hasattr(self.tools, "wort_plural"):
+            formen = await self.tools.wort_plural(pl.group(1))
+            if formen:
+                zusatz.append(f"Laut Wiktionary lautet der Plural von „{pl.group(1)[0].upper() + pl.group(1)[1:]}“: {formen}"
+                              " (bei mehreren Formen je nach Bedeutung oder beide üblich). Nenne genau diese Formen.")
+        if GRAMMATIK_RE.search(text or ""):
+            zusatz.append("Antworte nach der Standardsprache (Duden)"
+                          + (". Die Präpositionen wegen, trotz, während, statt, innerhalb verlangen standardsprachlich den "
+                             "Genitiv („wegen des Wetters“); der Dativ ist umgangssprachlich" if GENITIV_PRAEP_RE.search(text) else "")
+                          + ".")
+        if UEBERSETZ_RE.search(text or ""):
+            zusatz.append("Ist der Text ein Sprichwort oder eine feste Redewendung, nenne die gebräuchliche Entsprechung in der "
+                          "Zielsprache statt einer wörtlichen Übersetzung.")
+        if zusatz:
+            msgs[-1] = {**msgs[-1], "content": msgs[-1]["content"] + "\n[Hinweis an dich: " + " ".join(zusatz) + "]"}
         anrede = self.cfg.get("anrede", "Sir")
         reply = ""
         try:
@@ -545,12 +625,47 @@ class Brain:
                     " ".join([text] + [m["content"] for m in self.history[:-1][-2:] if m.get("content")])):
                 reply = "Was genau soll ich ändern – welches Licht oder Gerät, und in welchem Raum?"
                 raise _Fertig
-            if KLIMA_RELATIV_RE.search(text) and not re.search(r"\d|\bwie\b|\bwarum\b|\bist\b|\?", text) \
+            daikin = getattr(self.tools, "daikin", None)
+            klima_gemeint = bool(KLIMA_RELATIV_RE.search(text) or KLIMA_DELTA_RE.search(text) or (
+                (RAUM_TEMP_RE.search(text) or KLIMA_STELL_RE.search(text))
+                and (RAUM_WORT_RE.search(text) or re.search(r"\b(klima\w*|heizung)\b", text, re.I))))
+            if klima_gemeint and daikin is not None and getattr(daikin, "eingerichtet", False) \
+                    and not getattr(daikin, "verbunden", True):
+                # sonst fehlten die Klima-Werkzeuge und das Modell behauptete, es könne nur Lampen schalten
+                reply = ("Die Daikin-Klimageräte sind gerade nicht verbunden – die Anmeldung ist abgelaufen. Melde dich bitte "
+                         "unter Smart Home › Klima neu an, dann "
+                         + ("sehe ich die Raumtemperatur." if RAUM_TEMP_RE.search(text) else "stelle ich das für dich ein."))
+                raise _Fertig
+            delta = KLIMA_DELTA_RE.search(text)
+            if delta and self._hat_werkzeug("klima_status") and self._hat_werkzeug("klima_steuern"):
+                frage = await self._vorab_klima_delta(text, delta, msgs, on_step, on_tool)
+                if frage:
+                    reply = frage
+                    raise _Fertig
+            elif RAUM_TEMP_RE.search(text) and RAUM_WORT_RE.search(text) and self._hat_werkzeug("klima_status") \
+                    and not re.search(r"\b(draußen|außen)\b", text, re.I):
+                await self._vorab_aufruf("klima_status", {"raum": RAUM_WORT_RE.search(text).group(1)}, msgs, on_step,
+                                         on_tool, nachsatz="\n\nAntworte kurz mit der Raumtemperatur (Daikin-Messung).")
+            elif KLIMA_RELATIV_RE.search(text) and not re.search(r"\d|\bwie\b|\bwarum\b|\bist\b|\?", text) \
                     and self._hat_werkzeug("klima_steuern"):
                 reply = ("Auf wie viel Grad soll ich es stellen?" if GERAET_WORT_RE.search(text)
                          else "Auf wie viel Grad soll ich es stellen – und in welchem Raum?")   # keine Temperatur raten
                 raise _Fertig
+            nz = NOTIZ_BEFEHL_RE.match(text or "")
+            notiert = bool(nz) and self._hat_werkzeug("notiz_speichern") and not re.fullmatch(
+                r"(das|dies|es|bitte|das\s+bitte|dir\s+das|das\s+mal)\W*", nz.group(1).strip(), re.I)
+            # „Merk dir, dass …“ formuliert das Modell selbst besser – nur die Websuche fällt dann weg
+            if notiert and not re.match(r"\s*(?:bitte\s+)?merk\s+dir\b", text, re.I):
+                await self._vorab_aufruf("notiz_speichern", {"text": nz.group(1).strip()}, msgs, on_step, on_tool,
+                                         nachsatz="\n\nBestätige in einem kurzen Satz, dass die Notiz gespeichert ist – "
+                                                  "nichts recherchieren, nichts ergänzen.")
             await self._vorab_datum(text, msgs, on_step, on_tool)
+            await self._vorab_strom_lohnt(text, msgs, on_step, on_tool)
+            if EIGEN_STROMPREIS_RE.search(text or "") and re.search(r"\b(bei\s+uns|unser\w*|mein\w*|wir|ich|hier)\b", text, re.I) \
+                    and self._hat_werkzeug("stromkosten"):
+                # „Was kostet bei uns eine Kilowattstunde?“ – der eigene Tarif, keine Websuche nach Durchschnittspreisen
+                await self._vorab_aufruf("stromkosten", {}, msgs, on_step, on_tool,
+                                         nachsatz=f"\n\nFrage des Nutzers: {text[:200]} – antworte nur darauf, kurz.")
             await self._vorab_wetter_anschluss(text, msgs, on_step, on_tool)
             await self._vorab_wetter(text, msgs, on_step, on_tool)
             await self._vorab_system(text, msgs, on_step, on_tool)
@@ -565,7 +680,7 @@ class Brain:
                 await self._vorab_ui_ja(text, msgs, on_step, on_tool) or \
                 await self._vorab_ui_bau(text, neue, msgs, on_step, on_tool)
             datei = ui_gebaut or await self._vorab_dateien(text, neue, msgs, on_step, on_tool)
-            if not datei:
+            if not datei and not notiert and not any(m.get("name") in ("datum_rechnen", "stromkosten") for m in msgs):
                 await self._vorab_recherche(text, msgs, on_step, on_tool)
             server = datei or await self._vorab_server(text, msgs, on_step, on_tool)
             await self._vorab_fivem(text, msgs, on_step, on_tool)
@@ -580,6 +695,8 @@ class Brain:
             modell = self._modell_fuer(text)
             async with httpx.AsyncClient(timeout=180) as client:
                 aufrufe = {}     # Werkzeug -> Anzahl in dieser Antwort (das Modell schlug manchmal 7× dasselbe nach)
+                ausgefuehrt = {(tc.get("function", {}).get("name"), self._args_norm(tc.get("function", {}).get("arguments")))
+                               for m in msgs if m.get("tool_calls") for tc in m["tool_calls"]}
                 for _ in range(6):
                     if on_step:
                         await on_step("denken")
@@ -671,7 +788,12 @@ class Brain:
                         elif name in NACHSCHLAGEN and schon >= NACHSCHLAGEN[name]:
                             result = ("Schon nachgeschlagen – die Ergebnisse stehen oben. Rufe kein Werkzeug mehr auf und "
                                       f"beantworte jetzt die Frage des Nutzers damit: {text[:400]}{notiz}")
+                        elif (name, self._args_norm(args)) in ausgefuehrt:
+                            self.log(f"Doppelter Aufruf {name} verhindert")
+                            result = ("Schon ausgeführt – das Ergebnis steht oben. Rufe es nicht noch einmal auf und antworte "
+                                      "jetzt kurz, ohne etwas dazuzuerfinden.")
                         else:
+                            ausgefuehrt.add((name, self._args_norm(args)))
                             if on_step:
                                 await on_step("start", name, args)
                             result = await self.tools.call(name, args)
@@ -1002,6 +1124,11 @@ class Brain:
         if not WETTER_FRAGE_RE.search(text) or FIVEM_RE.search(text) or UI_BAU_RE.search(text) \
                 or re.search(r"\b(narco|script|resource|app|ui|widget|kachel|code)\w*", text, re.I):
             return
+        # „wegen des Wetters“, „Mal mir einen Leuchtturm im Sturm“, „bei Sonnenuntergang Licht an“, „Wie warm ist es im
+        # Schlafzimmer?“ – keine Wetterfragen
+        if WETTER_NICHT_RE.search(text) or (RAUM_WORT_RE.search(text) and not re.search(
+                r"\b(draußen|außen|wetter\w*|regen|regnet|schnee|schneit)\b", text, re.I)):
+            return
         m = re.search(r"\b(?:in|für|bei|nach)\s+([A-ZÄÖÜ][\wäöüß.-]+(?:\s+(?:am|an\s+der|im)?\s*[A-ZÄÖÜ][\wäöüß.-]+)?)", text)
         args = {"ort": m.group(1)} if m and m.group(1).lower() not in ("deutschland",) else {}
         nachsatz = ""
@@ -1025,6 +1152,63 @@ class Brain:
                                           "seinem PC, kurz und verständlich. Du HAST diese Werte, sag nicht, dass du "
                                           "keinen Zugriff hättest.")
 
+    @staticmethod
+    def _args_norm(args):
+        try:
+            return json.dumps(json.loads(args) if isinstance(args, str) else (args or {}), sort_keys=True, ensure_ascii=False)
+        except (ValueError, TypeError):
+            return str(args)
+
+    async def _vorab_klima_delta(self, text, delta, msgs, on_step=None, on_tool=None):
+        """„Mach es im Schlafzimmer ein Grad wärmer“ → Sollwert holen und den neuen Wert fest vorgeben.
+        Gibt eine Rückfrage zurück, wenn der Raum fehlt."""
+        raum_m = RAUM_WORT_RE.search(text)
+        if not raum_m:
+            return "In welchem Raum soll ich es wärmer oder kälter machen?"
+        raum = raum_m.group(1)
+        w = delta.group(1).lower()
+        n = {"ein": 1, "eine": 1, "einen": 1, "eins": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5,
+             "halbes": 0.5, "halben": 0.5, "halbe": 0.5}.get(w)
+        if n is None:
+            n = float(w.replace(",", "."))
+        plus = delta.group(2).lower() in ("wärmer", "höher", "mehr")
+        res = await self.tools.call("klima_status", {"raum": raum})
+        soll = re.findall(r"auf ([\d,]+) °C", res)
+        if len(soll) == 1:
+            neu = float(soll[0].replace(",", ".")) + (n if plus else -n)
+            neu = round(neu * 2) / 2   # Daikin stellt in halben Grad
+            hinweis = (f"\n\nDer Nutzer will es {n:g} Grad {'wärmer' if plus else 'kälter'}. Der Sollwert ist "
+                       f"{soll[0]} °C – rufe jetzt klima_steuern mit raum='{raum}' und temperatur={neu:g} auf und bestätige kurz.")
+        else:
+            hinweis = ("\n\nEinen eindeutigen Sollwert gibt es nicht (Gerät aus, nicht erreichbar oder mehrere Geräte). Stelle "
+                       "nichts um, sag kurz, was oben steht, und frag nach der gewünschten Temperatur.")
+        args = {"raum": raum}
+        if on_step:
+            await on_step("start", "klima_status", args)
+            await on_step("ende", "klima_status", args, res)
+        if on_tool:
+            on_tool("klima_status", json.dumps(args, ensure_ascii=False), res)
+        msgs.append({"role": "assistant", "content": "", "tool_calls": [{"id": "vorab_klima", "type": "function",
+                     "function": {"name": "klima_status", "arguments": json.dumps(args, ensure_ascii=False)}}]})
+        msgs.append({"role": "tool", "tool_call_id": "vorab_klima", "name": "klima_status", "content": res + hinweis})
+        return None
+
+    async def _vorab_strom_lohnt(self, text, msgs, on_step=None, on_tool=None):
+        """„Lohnt es sich gerade, die Waschmaschine anzumachen?“ → Solarleistung und Akku vorab holen."""
+        if not (LOHNT_STROM_RE.search(text or "") and STROM_GERAET_RE.search(text or "")):
+            return
+        home = getattr(self.tools, "home", None)
+        pv = home is not None and any(getattr(d, "art", "") == "pv" for d in getattr(home, "devices", []))
+        nachsatz = ("\n\nBeurteile damit kurz, ob es sich JETZT lohnt: Liefert die Solaranlage gerade spürbar Leistung "
+                    "(bzw. ist der Akku gut gefüllt und gibt ab), ja – sonst kommt der Strom aus dem Netz zum normalen "
+                    "Tarifpreis, dann ist tagsüber bei Sonne günstiger. Eine klare Empfehlung in 1–2 Sätzen.")
+        hat_solar = self._hat_werkzeug("solarbank_status")
+        if pv and self._hat_werkzeug("geraete_status"):
+            await self._vorab_aufruf("geraete_status", {"geraet": "PV"}, msgs, on_step, on_tool,
+                                     nachsatz="" if hat_solar else nachsatz)
+        if hat_solar:
+            await self._vorab_aufruf("solarbank_status", {}, msgs, on_step, on_tool, nachsatz=nachsatz)
+
     async def _vorab_wetter_anschluss(self, text, msgs, on_step=None, on_tool=None):
         """„Und am Wochenende?“ nach einer Wetterfrage → Wetter frisch holen (das Modell antwortete sonst ohne Daten)."""
         vorher = next((m["content"] for m in reversed(self.history[:-1]) if m["role"] == "user"), "")
@@ -1046,8 +1230,21 @@ class Brain:
         if uhr and self._hat_werkzeug("uhrzeit_datum"):
             await self._vorab_aufruf("uhrzeit_datum", {"ort": uhr.group(1).strip(" ?.!")}, msgs, on_step, on_tool)
             return
-        if m:
+        at, dat = ARBEITSTAGE_RE.search(t), DATUM_IM_TEXT_RE.search(t)
+        if at:
+            args = {"ziel": f"Arbeitstage {at.group(1)} {at.group(2) or ''}".strip()}
+        elif ALTER_RE.search(t) and dat and re.search(r"\d{4}", dat.group(1)):
+            args = {"ziel": "geboren " + dat.group(1)}
+        elif KW_RE.search(t) and dat:
+            args = {"ziel": dat.group(1)}
+        elif KW_RE.search(t) and re.search(r"\b(haben\s+wir|sind\s+wir|ist\s+(heute|gerade|jetzt)|aktuell\w*|diese\s+woche)\b", t, re.I):
+            args = {"ziel": "heute"}
+        elif m:
             args = {"ziel": m.group(1).strip(" ?.!")}
+        elif EN_TAGE_BIS_RE.search(t):
+            ziel = EN_TAGE_BIS_RE.search(t).group(1).strip(" ?.!")
+            ziel = next((de for en, de in EN_FESTE if en in ziel.lower()), ziel)
+            args = {"ziel": ziel}
         elif n and re.search(r"\b(welche[rsn]?\s+(tag|wochentag|datum)|was\s+für\s+ein\s+tag|welches\s+datum)\b", t, re.I):
             args = {"tage": int(n.group(1))}
         elif fest:
@@ -1058,7 +1255,9 @@ class Brain:
             args = {"ziel": "Schaltjahr " + re.search(r"\b((?:19|20)\d\d)\b", t).group(1)}
         else:
             return
-        await self._vorab_aufruf("datum_rechnen", args, msgs, on_step, on_tool)
+        await self._vorab_aufruf("datum_rechnen", args, msgs, on_step, on_tool,
+                                 nachsatz="\n\nAntworte kurz nur mit dem Gefragten aus diesem Ergebnis – keine eigenen "
+                                          "Herleitungen und keine weiteren Daten oder Wochentage dazu.")
 
     async def _vorab_foto(self, text, msgs, on_step=None, on_tool=None):
         verlauf = [m["content"] for m in reversed(self.history[:-1]) if m.get("content")][:4]

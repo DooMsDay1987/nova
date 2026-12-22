@@ -18,7 +18,13 @@ def _norm(text):
     text = (text or "").lower()
     for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
         text = text.replace(a, b)
-    return set(re.findall(r"[a-z0-9]+", text))
+    woerter = set(re.findall(r"[a-z0-9]+", text))
+    for w in list(woerter):   # „Wohnzimmerlicht“, „Deckenlampe“ → auch „wohnzimmer“ + „licht“
+        for teil in ("beleuchtung", "lichter", "leuchten", "leuchte", "lampen", "lampe", "licht"):
+            if w.endswith(teil) and len(w) - len(teil) >= 3:
+                woerter |= {w[:-len(teil)], teil}
+                break
+    return woerter
 
 
 class NurMessung(Exception):
@@ -288,11 +294,17 @@ class Home:
         q_ohne = q - {"alle", "alles", "ueberall", "gesamte", "komplett", "im", "in", "der", "die", "das", "den",
                       "von", "vom", "am", "an", "aus", "mach", "schalte"}
         kandidaten = self.devices
-        if nur_licht:
-            kandidaten = [d for d in kandidaten if d.art == "licht"] or kandidaten
         q_rest = q_ohne - LICHT_WORTE
+        if nur_licht:
+            # Lichter = Geräte der Art „licht“, sonst Geräte mit „Licht/Lampe …“ im Namen oder Raum. Nie einfach alle:
+            # „alle Lichter aus“ schaltete sonst auch Grow-Lampen, Heizungs-Steckdose und PV-Messer aus.
+            lichter = [d for d in kandidaten if d.art == "licht"] or [d for d in kandidaten if d.words & LICHT_WORTE]
+            if not q_rest:
+                return lichter
+            if any(q_rest & d.words for d in lichter):
+                kandidaten = lichter
         if not q_rest:
-            return kandidaten if (alle or nur_licht) else []
+            return kandidaten if alle else []
         scored = [(len(q_rest & d.words), d) for d in kandidaten]
         best = max((s for s, _ in scored), default=0)
         if best == 0:

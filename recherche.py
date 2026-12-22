@@ -40,9 +40,12 @@ FUELL = set("""der die das den dem des ein eine einer einen eines und oder aber 
 aus bei nach über ueber unter hinsichtlich bezüglich bezueglich bitte mal mir mich ich du wie was welche welcher welches ist sind
 sowie vergleich vergleiche vergleichen eignung insbesondere aktuell aktuelle aktuellen informationen info infos genau genaue
 details detailliert gegen gegenüber the a an of for and or to in on with aktueller aktuelles derzeit derzeitige
-derzeitigen momentan momentane heutige heutigen war waren wurde wurden hat hatte hatten gab""".split())
+derzeitigen momentan momentane heutige heutigen war waren wurde wurden hat hatte hatten gab
+wer wen wem wessen wo woher wohin wann warum wieso weshalb hoch lang lange oft viel viele vielen gerade kurz
+mein meine meinen meiner meinem meines""".split())
 # Wörter, die in fast jeder Frage stehen und nichts über das Thema sagen
-ALLGEMEIN = set("""braucht brauche brauchen gibt geben kann können koennen soll sollte welches welchen welchem beste besten
+ALLGEMEIN = set("""gewonnen gewinnt gewann sieger gewinner steht
+braucht brauche brauchen gibt geben kann können koennen soll sollte welches welchen welchem beste besten
 besser gut gute guter test tests kaufen kosten kostet preis preise welcher machen macht funktioniert erklär erklaer
 erkläre zeig zeige finde suche such neue neuen neuste neueste heute morgen jetzt""".split())
 SKIP_DOMAINS = ("youtube.com", "youtu.be", "facebook.com", "instagram.com", "tiktok.com", "x.com", "twitter.com",
@@ -543,6 +546,10 @@ class Recherche:
             if (len(w) >= 4 or re.search(r"\d", w) or w in ("tdi", "tsi", "gti", "cpu", "gpu", "ram", "ssd")) \
                     and w not in FUELL and w not in ALLGEMEIN:
                 out.add(w)
+        # Abkürzungen in Großbuchstaben tragen oft das Thema (WM, EZB, DAX) – sonst blieb bei „Leitzins EZB“ nur ein Wort
+        for w in re.findall(r"(?<![A-Za-zÄÖÜäöüß])[A-ZÄÖÜ]{2,5}(?![A-Za-zÄÖÜäöüß])", str(frage or "")):
+            if w.lower() not in FUELL and w.lower() not in ("ich", "und", "oder"):
+                out.add(w.lower())
         return out
 
     @classmethod
@@ -756,8 +763,11 @@ class Recherche:
             "Dein eigenes Wissen ist veraltet: Behaupte NIE, ein Produkt oder Modell existiere nicht oder sei nur "
             "hypothetisch, nur weil du es nicht kennst – werden Daten dazu in den Quellen genannt, gibt es das Produkt. "
             "Übernimm Produktnamen genau aus der Frage und ersetze sie nicht durch ältere Modelle.\n"
-            "Wenn die Quellen die Frage nicht beantworten, sag das ehrlich. Widersprechen sich Quellen, nenne beide "
-            "Angaben. Belege Aussagen mit [1], [2] usw. Antworte auf Deutsch, knapp (höchstens 8 Sätze) – "
+            "Wenn die Quellen die Frage nicht beantworten, sag das ehrlich in einem Satz – und gib nichts wieder, was nur "
+            "zu einem anderen Thema passt (anderes Gericht, anderes Produkt, anderer Ort). Widersprechen sich Quellen bei "
+            "Angaben ohne Zeitbezug, nenne beide; bei Preisen, Gebühren, Zinsen und Quoten gilt die neueste. Wer ein Amt "
+            "innehat (Präsident, Kanzler, Papst, Trainer): Nennt eine Quelle einen späteren Amtsantritt, gilt diese Person – "
+            "nenne den Vorgänger nie als amtierend. Belege Aussagen mit [1], [2] usw. Antworte auf Deutsch, knapp (höchstens 8 Sätze) – "
             "bei Vergleichen, Kaufberatung und technischen Fragen dagegen ausführlicher: alle konkreten Zahlen aus den "
             "Quellen als Stichpunkte je Produkt (Erscheinungsdatum, Architektur, Speicher, Verbrauch, Preise, "
             "Leistungsunterschiede in Prozent, Testergebnisse), höchstens 20 Zeilen. In Tabellen nur Werte, die "
@@ -827,7 +837,8 @@ class Recherche:
             # Das Sprachmodell hat Modellnamen/Zahlen des Nutzers verändert – dann zuerst mit seinen Worten suchen
             self.log("Recherche: Suchfrage weicht von den Namen des Nutzers ab – suche mit seinen Worten")
             reihe.insert(0, self.suchbegriffe(nutzertext))
-        if re.search(r"\b(letzte[nrs]?|aktuell\w*|neueste[nrs]?|diesjährig\w*|zuletzt|amtierende[nrs]?)\b",
+        if re.search(r"\b(letzte[nrs]?|aktuell\w*|neueste[nrs]?|diesjährig\w*|zuletzt|amtierende[nrs]?|gerade|derzeit\w*|"
+                     r"momentan|zurzeit|im\s+amt)\b",
                      f"{frage} {nutzertext}", re.I) and not re.search(r"\b(19|20)\d\d\b", f"{frage} {suchbegriffe}"):
             # „Wer hat die letzte F1-WM gewonnen?“ fand ohne Jahreszahl alte Saisons – Jahr an den ersten Versuch hängen
             erst = (reihe[0] or self.suchbegriffe(frage)).strip()
@@ -913,6 +924,30 @@ def wiki_kopf(kontakt):
     return {"User-Agent": f"Nova/1.0 (privater lokaler Sprachassistent; {kontakt}) python-httpx/{getattr(httpx, '__version__', '0')}"
             if kontakt else f"Nova/1.0 (privater lokaler Sprachassistent) python-httpx/{getattr(httpx, '__version__', '0')}",
             "Accept": "application/json"}
+
+
+WIKT_API = "https://de.wiktionary.org/w/api.php"
+
+
+async def wiktionary_plural(wort, kontakt=""):
+    """Pluralformen eines deutschen Substantivs aus dem Wiktionary („Kaktus“ → ["Kakteen", "Kaktusse"])."""
+    wort = (wort or "").strip()
+    if not re.fullmatch(r"[A-Za-zÄÖÜäöüß-]{2,40}", wort):
+        return []
+    async with httpx.AsyncClient(timeout=6, headers=wiki_kopf(kontakt), follow_redirects=True) as c:
+        for w in dict.fromkeys([wort[0].upper() + wort[1:], wort]):
+            r = await c.get(WIKT_API, params={"action": "parse", "page": w, "prop": "wikitext", "redirects": 1,
+                                              "format": "json", "utf8": 1})
+            if r.status_code != 200:
+                return []
+            text = (r.json().get("parse") or {}).get("wikitext", {}).get("*", "")
+            # nur der deutsche Abschnitt (die Seite kann auch andere Sprachen haben)
+            m = re.search(r"\(\{\{Sprache\|Deutsch\}\}\)(.*?)(?=\n== [^=]|\Z)", text, re.S)
+            formen = [f.strip() for f in re.findall(r"\|\s*Nominativ Plural[^=\n]*=\s*([^\n|}]*)", m.group(1) if m else "")]
+            formen = [f for f in dict.fromkeys(formen) if f and f not in ("—", "-", "–")]
+            if formen:
+                return formen[:4]
+    return []
 
 
 async def wikipedia_nachschlagen(frage, budget=2600, kontakt=""):

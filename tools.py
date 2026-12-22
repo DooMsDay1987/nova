@@ -41,6 +41,11 @@ VK = {"mute": 0xAD, "down": 0xAE, "up": 0xAF, "next": 0xB0, "prev": 0xB1,
       "stop": 0xB2, "playpause": 0xB3}
 
 
+# Fragen, deren Antwort sich ändert (Ergebnisse, Kurse, Amtsinhaber) – dafür taugt keine KI ohne Websuche
+AKTUELLES_RE = re.compile(r"\b(aktuell\w*|gerade|derzeit\w*|momentan|jetzt|heute|neueste\w*|neuste\w*|letzte[nrs]?|zuletzt|"
+                          r"gewonnen|gewinnt|sieger\w*|gewinner\w*|weltmeister\w*|meister\w*|ergebnis\w*|stand|kurs\w*|"
+                          r"preis\w*|leitzins\w*|zins\w*|inflation\w*|wahl\w*|umfrage\w*|nachrichten|news|präsident\w*|"
+                          r"kanzler\w*|papst|trainer\w*|tabelle)\b|\b20[2-9]\d\b", re.I)
 TOOL_PLUGIN = {
     **{n: "pc" for n in ("programm_oeffnen", "programm_schliessen", "webseite_oeffnen", "websuche", "youtube_suche",
                          "ordner_oeffnen", "lautstaerke", "medien", "systeminfo", "pc_sperren", "pc_herunterfahren",
@@ -235,12 +240,15 @@ class Tools:
                 {"ort": {"type": "string", "description": "Stadt oder Land, z.B. New York, Tokio (leer = hier)"}}),
             _fn("rechnen",
                 "Rechnet exakt. IMMER nutzen für Rechnungen mit Zahlen: Prozent, Zinsen/Zinseszins, Preise, Mengen, "
-                "Umrechnungen – nie im Kopf rechnen. Erlaubt: + - * / ** % ( ), round(x, n), sqrt(x).",
+                "Umrechnungen, Kreditraten – nie im Kopf rechnen. Erlaubt: + - * / ** % ( ), round(x, n), sqrt(x). "
+                "Monatliche Kreditrate (Annuität): Betrag * (Zins/1200) / (1 - (1 + Zins/1200) ** -Monate).",
                 {"ausdruck": {"type": "string", "description": "z.B. '2340 * 0.17' oder '12000 * 1.035 ** 5'"}},
                 ["ausdruck"]),
             _fn("datum_rechnen",
                 "Rechnet mit Daten: wie viele Tage bis zu einem Datum/Fest (Weihnachten, Heiligabend, Silvester, Neujahr, "
-                "Ostern, Pfingsten, Geburtstag am TT.MM.) oder welcher Tag/Wochentag in N Tagen ist. Nutzen statt selbst zu zählen.",
+                "Ostern, Pfingsten, Geburtstag am TT.MM.) oder welcher Tag/Wochentag in N Tagen ist; nennt auch Wochen und "
+                "Kalenderwoche. Außerdem: Arbeitstage eines Monats ('Arbeitstage Januar 2027'), Alter zu einem Geburtsdatum "
+                "('geboren 29.2.2000'), aktuelle Kalenderwoche ('heute'). Nutzen statt selbst zu zählen.",
                 {"ziel": {"type": "string", "description": "Datum 'TT.MM.' / 'TT.MM.JJJJ' oder Name des Festes (optional)"},
                  "tage": {"type": "integer", "description": "Anzahl Tage ab heute (optional, auch negativ)"}}),
             _fn("wikipedia",
@@ -315,8 +323,8 @@ class Tools:
             _fn("medien", "Steuert die Medienwiedergabe (Spotify, YouTube usw.).",
                 {"aktion": {"type": "string", "enum": ["play_pause", "naechster", "vorheriger", "stopp"]}},
                 ["aktion"]),
-            _fn("systeminfo", "Liefert Auslastung von Prozessor (CPU), Arbeitsspeicher (RAM), Grafikkarte (GPU, "
-                "Grafikspeicher/VRAM) und Festplatte sowie die Laufzeit des PCs."),
+            _fn("systeminfo", "Liefert Auslastung von Prozessor (CPU), Arbeitsspeicher (RAM), Grafikkarte (Modell, GPU, "
+                "Grafikspeicher/VRAM, Temperatur) und Festplatte sowie die Laufzeit des PCs."),
             _fn("timer", "Stellt einen Timer bzw. eine Erinnerung. Du meldest dich, wenn die Zeit um ist.",
                 {"sekunden": {"type": "integer", "description": "Dauer in Sekunden"},
                  "nachricht": {"type": "string", "description": "Woran erinnert werden soll"}},
@@ -510,7 +518,8 @@ class Tools:
                 {"name": {"type": "string", "description": "Resource-Name, klein mit Unterstrich, z.B. narco_waschanlage"},
                  "beschreibung": {"type": "string",
                                   "description": "Möglichst genaue Beschreibung aller gewünschten Funktionen, "
-                                                 "mit allen Details aus dem Gespräch"}},
+                                                 "mit allen Details aus dem Gespräch – nur, was der Nutzer verlangt hat: "
+                                                 "keine eigenen Bedingungen, Kosten oder Einschränkungen dazuerfinden"}},
                 ["name", "beschreibung"]),
             _fn("fivem_wissen",
                 "Schlägt in deinem FiveM-Handbuch nach (ESX Legacy, ox_lib, oxmysql, fxmanifest, Callbacks, Items, "
@@ -629,7 +638,7 @@ class Tools:
     def _echte_frage(self, text):
         return len(" ".join(self.FRAG_CLAUDE_TEIL.sub(" ", text).split()).split()) >= 4
 
-    async def claude_fragen(self, frage, kontext="", _grund=""):
+    async def claude_fragen(self, frage, kontext="", _grund="", _aktuell=False):
         """Fragt Claude (mit eigener Websuche). Höchstens einmal pro Antwort; Freigabe je nach Modus."""
         if not self.claude or self.claude.recht("chat") == "aus":
             return "Claude fragen ist in den Einstellungen ausgeschaltet. Antworte selbst so gut du kannst."
@@ -682,11 +691,22 @@ class Tools:
                 "Code in Codeblöcken.",
                 [{"role": "user", "content": frage + (f"\n\nHintergrund:\n{kontext}" if kontext else "")}],
                 effort="medium", max_tokens=16000, websuche=True)
+            if _aktuell and getattr(h, "ohne_suche", False):
+                # Gratis-Tarif ohne Websuche: bei Aktuellem (WM-Sieger, Leitzins) riet die KI aus altem Wissen
+                fehler.append(f"{h.name} kann im Gratis-Tarif nicht im Internet suchen")
+                self.claude.log(f"{h.name}: Antwort ohne Websuche bei aktueller Frage verworfen")
+                continue
             break
           except Exception as e:  # noqa: BLE001
             fehler.append(str(e) if str(e).startswith(h.name) else f"{h.name} konnte nicht helfen ({e})")
             self.claude.log(f"{h.name} konnte nicht helfen: {e}")
         else:
+            if _aktuell:
+                self.claude_antwort = ("Die Internetsuche hat dazu nichts Verlässliches gefunden, und die Cloud-KI konnte nicht "
+                                       f"im Internet nachsehen ({' / '.join(fehler)}). Sag dem Nutzer das ehrlich und nenne "
+                                       "KEINE aktuellen Ergebnisse, Zahlen oder Namen aus dem Gedächtnis – sie können veraltet "
+                                       "sein. Biete an, es gleich noch einmal zu versuchen.")
+                return self.claude_antwort
             self.claude_antwort = f"Die Cloud-KI ist nicht erreichbar ({' / '.join(fehler)}). Antworte selbst so gut du kannst."
             return self.claude_antwort
         self.ki_quelle = h.name
@@ -787,7 +807,11 @@ class Tools:
         teile = ["Szenen: " + (", ".join(s["name"] for s in p["szenen"]) or "keine")]
         for z in p["zeitplaene"]:
             teile.append(f"- {z['zeit_text']} {z['tage_text']}: {z['text']}" + ("" if z.get("aktiv", True) else " (pausiert)"))
-        return "\n".join(teile) if p["zeitplaene"] else teile[0] + ". Keine Zeitpläne."
+        if p["zeitplaene"]:
+            return "\n".join(teile)
+        namen = ", ".join(d.name for d in getattr(self.home, "devices", [])[:20]) if self.home else ""
+        return (teile[0] + ". Keine Zeitpläne."
+                + (f" Wenn du etwas vorschlägst, dann nur mit diesen vorhandenen Geräten: {namen}." if namen else ""))
 
     def _klima_schemas(self):
         raeume = ", ".join(g["name"] for g in self.daikin.geraete) or "Wohnzimmer, Badezimmer, Schlafzimmer"
@@ -881,8 +905,14 @@ class Tools:
             if k.get("teilweise"):
                 z += " (erst teilweise aufgezeichnet)"
             zeilen.append(z)
-        if not t["einstellungen"].get("arbeitspreis"):
+        e = t["einstellungen"]
+        if not e.get("arbeitspreis"):
             zeilen.append("Kein Strompreis eingetragen – Kosten erst nach Eingabe unter Smart Home › Tarifkosten.")
+        else:   # „Was kostet eine kWh?“ – sonst nahm das Modell die Tageskosten (0,25 Euro) als Preis pro kWh
+            z = f"Strompreis laut eingetragenem Tarif: {float(e['arbeitspreis']) * 100:.1f} Cent pro kWh".replace(".", ",")
+            if e.get("grundpreis_monat"):
+                z += f", Grundpreis {float(e['grundpreis_monat']):.2f} Euro im Monat".replace(".", ",")
+            zeilen.insert(0, z + ". Die Euro-Beträge unten sind Kosten bis jetzt, nicht der Preis pro kWh.")
         return "\n".join(zeilen) + "\nNenne nur, was gefragt ist, kurz und gesprochen."
 
     async def geraete_status(self, geraet=None):
@@ -921,7 +951,9 @@ class Tools:
                  "fokus": "setnuifocus", "cursor": "setnuifocus", "fahrzeug": "fahrzeug", "auto": "fahrzeug",
                  "spawn": "spawnen", "benachrichtigung": "benachrichtigungen", "notify": "benachrichtigungen",
                  "notification": "benachrichtigungen", "client_script": "script-arten", "shared_script": "script-arten",
-                 "server_script": "script-arten", "fehler": "fehler", "nil": "fehler", "error": "fehler"}
+                 "server_script": "script-arten", "fehler": "fehler", "nil": "fehler", "error": "fehler",
+                 "unverwund": "setentityinvincible", "godmode": "setentityinvincible", "unsterb": "setentityinvincible",
+                 "teleport": "setentitycoords", "heil": "setentityhealth", "qbcore": "qbcore", "qb-core": "qbcore"}
         for k, v in extra.items():
             if any(w.startswith(k) for w in q):
                 q.add(v)
@@ -951,7 +983,7 @@ class Tools:
                 out.append(muster[0][1][:4000])
         if not out:
             return "Dazu steht nichts im FiveM-Handbuch. Antworte vorsichtig oder nutze recherchieren."
-        return ("AUSZUG AUS DEM FIVEM-HANDBUCH (ESX Legacy, geprüft) – halte dich an diese Funktionen und Namen, "
+        return ("AUSZUG AUS DEM FIVEM-HANDBUCH (ESX Legacy, QBCore, Natives – geprüft) – halte dich an diese Funktionen und Namen, "
                 "erfinde keine anderen Events, Tabellen oder Funktionen. Antworte kurz und zeige daraus höchstens "
                 "ein Beispiel mit bis zu 15 Zeilen; komplette Resources nur auf Wunsch über fivem_script_erstellen:"
                 "\n\n" + "\n\n---\n\n".join(out)
@@ -1066,11 +1098,19 @@ class Tools:
                 or re.search(r"\b(neu|nochmal|noch mal|erneut|aktuell\w*|schau\w* nach|such\w*|recherchier\w*|wiki\w*)\b",
                              nutzertext or "", re.I):
             neu = True
+        if not re.search(r"\b(19|20)\d\d\b", nutzertext or ""):
+            # „Fernseher unter 1000 Euro 2023 Test“ – das Modell setzt gern das Jahr aus seinem Training ein
+            jahr = datetime.date.today().year
+            alt_jahr = lambda t: re.sub(r"\b(20[0-9]\d)\b",  # noqa: E731
+                                        lambda m: str(jahr) if int(m.group(1)) < jahr else m.group(1), str(t or ""))
+            frage, suchbegriffe = alt_jahr(frage), alt_jahr(suchbegriffe)
+        aktuell = bool(AKTUELLES_RE.search(f"{nutzertext} {frage}"))
         try:
             res = await self.recherche.recherchieren(frage, bool(neu), suchbegriffe, nutzertext)
         except Exception as e:  # noqa: BLE001
             if self.claude and self.claude.recht("chat") != "aus":   # Suche kaputt → Claude sucht selbst im Netz
-                return await self.claude_fragen(nutzertext or frage, _grund="Meine Internetsuche klappt gerade nicht.")
+                return await self.claude_fragen(nutzertext or frage, _grund="Meine Internetsuche klappt gerade nicht.",
+                                                _aktuell=aktuell)
             return (f"Fehler bei recherchieren: {e} WICHTIG: Du hast KEINE aktuellen Informationen. Sag dem Nutzer "
                     "ehrlich, dass die Internetsuche gerade nicht geklappt hat. Erfinde keine Fakten, Zahlen oder "
                     "Modellnamen und ersetze keine Produkte durch andere, die du kennst. Wenn du etwas aus deinem "
@@ -1078,7 +1118,8 @@ class Tools:
                     "einmal zu versuchen.")
         if not res.get("aus_gedaechtnis") and not (res.get("antwort") or "").strip():
             if self.claude and self.claude.recht("chat") != "aus":
-                return await self.claude_fragen(nutzertext or frage, _grund="Meine Internetsuche hat keine Antwort ergeben.")
+                return await self.claude_fragen(nutzertext or frage, _grund="Meine Internetsuche hat keine Antwort ergeben.",
+                                                _aktuell=aktuell)
             return ("Die Recherche hat keine verwertbare Antwort ergeben. WICHTIG: Sag das dem Nutzer ehrlich. "
                     "Erfinde keine Fakten, Namen oder Zahlen und gib keine Quellen-Nummern an. Biete an, es noch einmal "
                     "zu versuchen.")
@@ -1432,6 +1473,18 @@ class Tools:
             return "Das Server-Handbuch ist nicht verfügbar."
         return self.handbuch.suchen(frage)
 
+    async def wort_plural(self, wort):
+        """Pluralformen aus dem Wiktionary – das Sprachmodell riet sonst („Kakten“ statt „Kakteen“). Kein Treffer → ""."""
+        if not self.wiki_an:
+            return ""
+        from recherche import wiktionary_plural
+        kontakt = str((self.cfg.get("wissen") or {}).get("wikipedia_kontakt") or "").strip()
+        try:
+            formen = await wiktionary_plural(wort, kontakt=kontakt)
+        except Exception:  # noqa: BLE001
+            return ""
+        return ", ".join(formen)
+
     async def wikipedia(self, frage):
         if not self.wiki_an:
             return "Der Wikipedia-Schnellcheck ist ausgeschaltet."
@@ -1720,8 +1773,33 @@ class Tools:
             g = lambda z: de(f"{z:,.2f}")  # noqa: E731
             zusatz = (f" Bereits gerechnet: Zinsen gesamt {g(wert - k)}; einfache Verzinsung ergäbe {g(einfach)} "
                       f"(Zinseszins bringt {g(wert - einfach)} mehr).")
+        if re.search(r"\d\s*/\s*\d", roh) and "." not in t and "**" not in t and "//" not in t \
+                and re.fullmatch(r"[\d\s+\-*/()]+", t):
+            from fractions import Fraction    # 3/8 + 5/12: das Modell machte daraus 17/24 statt 19/24
+            try:
+                fr = eval(re.sub(r"\d+", lambda m: f"Fraction({m.group(0)})", t),  # noqa: S307 – nur Ziffern/Operatoren
+                          {"__builtins__": {}}, {"Fraction": Fraction})
+                if isinstance(fr, Fraction) and 1 < fr.denominator <= 10000:
+                    ganz, rest = divmod(abs(fr.numerator), fr.denominator)
+                    zusatz += (f" Als Bruch (gekürzt): {fr.numerator}/{fr.denominator}"
+                               + (f" = {'-' if fr < 0 else ''}{ganz} {rest}/{fr.denominator}" if ganz else "")
+                               + " – nenne bei Bruchaufgaben genau diesen Bruch.")
+            except (ZeroDivisionError, SyntaxError, TypeError, ValueError):
+                pass
         return (f"{roh} = {de(txt)} (gerundet {de(gerundet)}). Nenne dieses Ergebnis. Weitere Zahlen (Vergleiche, "
                 "Differenzen) nur, wenn du sie ebenfalls mit rechnen ausgerechnet hast – nie im Kopf." + zusatz)
+
+    @staticmethod
+    def _ostern(j):   # Gaußsche Osterformel (Anonymer Gregorianischer Algorithmus)
+        a, b, c = j % 19, j // 100, j % 100
+        d, e = b // 4, b % 4
+        f = (b + 8) // 25
+        g = (b - f + 1) // 3
+        h = (19 * a + b - d - g + 15) % 30
+        i, k = c // 4, c % 4
+        l = (32 + 2 * e + 2 * i - h - k) % 7  # noqa: E741
+        m = (a + 11 * h + 22 * l) // 451
+        return datetime.date(j, (h + l - 7 * m + 114) // 31, ((h + l - 7 * m + 114) % 31) + 1)
 
     def datum_rechnen(self, ziel="", tage=None):
         heute = datetime.date.today()
@@ -1740,23 +1818,56 @@ class Tools:
             ist = j % 4 == 0 and (j % 100 != 0 or j % 400 == 0)
             return (f"{j} ist {'ein' if ist else 'kein'} Schaltjahr (Regel: durch 4 teilbar, außer durch 100 – "
                     f"es sei denn durch 400). {'Der Februar hat dann 29 Tage.' if ist else ''}").strip()
+        if re.search(r"arbeitstag|werktag", z):
+            mon = next((i for i, mn in enumerate(MONATE, 1) if mn.lower() in z), None)
+            if mon:
+                jm = re.search(r"\b((?:19|20)\d\d)\b", z)
+                j = int(jm.group(1)) if jm else (heute.year if mon >= heute.month else heute.year + 1)
+                o = self._ostern(j)
+                tg = datetime.timedelta
+                feiertage = {datetime.date(j, 1, 1): "Neujahr", o - tg(days=2): "Karfreitag", o + tg(days=1): "Ostermontag",
+                             datetime.date(j, 5, 1): "Tag der Arbeit", o + tg(days=39): "Christi Himmelfahrt",
+                             o + tg(days=50): "Pfingstmontag", datetime.date(j, 10, 3): "Tag der Deutschen Einheit",
+                             datetime.date(j, 12, 25): "1. Weihnachtstag", datetime.date(j, 12, 26): "2. Weihnachtstag"}
+                erster = datetime.date(j, mon, 1)
+                mofr = [erster + tg(days=i) for i in range(31)
+                        if (erster + tg(days=i)).month == mon and (erster + tg(days=i)).weekday() < 5]
+                frei = [d for d in mofr if d in feiertage]
+                txt = f"Der {MONATE[mon - 1]} {j} hat {len(mofr)} Tage von Montag bis Freitag"
+                if frei:
+                    txt += (f"; davon {'ist' if len(frei) == 1 else 'sind'} "
+                            + ", ".join(f"{feiertage[d]} ({wt(d)}, {d.day}.{d.month}.)" for d in frei)
+                            + f" bundesweit frei – also {len(mofr) - len(frei)} Arbeitstage")
+                else:
+                    txt += f" und keinen bundesweiten Feiertag an einem Werktag – also {len(mofr)} Arbeitstage"
+                return txt + ". Regionale Feiertage (je nach Bundesland) können weitere Tage abziehen."
+        if re.search(r"\b(heute|jetzt|diese\s+woche)\b", z) and not re.search(r"\d", z):
+            return f"Heute ist {fmt(heute)}, Kalenderwoche {heute.isocalendar()[1]}."
         for i, mn in enumerate(MONATE, 1):      # „1. Januar 2027“ → „1.1.2027“
             z = re.sub(rf"(\d{{1,2}})\.?\s*{mn.lower()}\s*(\d{{4}})?",
                        lambda m, i=i: f"{m.group(1)}.{i}.{m.group(2) or ''}", z)
+        geb = re.search(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", z) if re.search(r"geboren|geburt|\balt\b|\balter\b", z) else None
+        if geb:
+            try:
+                g = datetime.date(int(geb.group(3)), int(geb.group(2)), int(geb.group(1)))
+            except ValueError:
+                return f"„{ziel}“ ist kein gültiges Datum."
+            if g <= heute:
+                alter = heute.year - g.year - ((heute.month, heute.day) < (g.month, g.day))
+
+                def am(j):   # 29.2. feiert man in Nicht-Schaltjahren am 28.2.
+                    try:
+                        return datetime.date(j, g.month, g.day)
+                    except ValueError:
+                        return datetime.date(j, 2, 28)
+                nb = am(heute.year) if am(heute.year) >= heute else am(heute.year + 1)
+                return (f"Heute ist {fmt(heute)}. Wer am {fmt(g)} geboren wurde, ist heute {alter} Jahre alt. "
+                        f"Nächster Geburtstag: {fmt(nb)} (in {(nb - heute).days} Tagen, dann {alter + 1}).")
         fest_jahr = re.search(r"\b(20\d\d|19\d\d)\b", z) if not re.search(r"\d{1,2}\.\s*\d{1,2}\.", z) else None
         if re.search(r"nächste[sn]?\s+jahr", z):
             fest_jahr = re.match(r"(\d+)", str(heute.year + 1))
 
-        def ostern(j):   # Gaußsche Osterformel (Anonymer Gregorianischer Algorithmus)
-            a, b, c = j % 19, j // 100, j % 100
-            d, e = b // 4, b % 4
-            f = (b + 8) // 25
-            g = (b - f + 1) // 3
-            h = (19 * a + b - d - g + 15) % 30
-            i, k = c // 4, c % 4
-            l = (32 + 2 * e + 2 * i - h - k) % 7
-            m = (a + 11 * h + 22 * l) // 451
-            return datetime.date(j, (h + l - 7 * m + 114) // 31, ((h + l - 7 * m + 114) % 31) + 1)
+        ostern = self._ostern
         feste = {"heiligabend": (12, 24), "weihnachten": (12, 24), "1. weihnachtstag": (12, 25), "silvester": (12, 31),
                  "neujahr": (1, 1), "valentinstag": (2, 14), "halloween": (10, 31), "nikolaus": (12, 6),
                  "tag der deutschen einheit": (10, 3)}
@@ -1787,10 +1898,18 @@ class Tools:
                 datum = kandidat
                 break
         diff = (datum - heute).days
+        iso = datum.isocalendar()
+        kw = f"Kalenderwoche {iso[1]}" + (f" des Jahres {iso[0]}" if iso[0] != datum.year else "")
         if diff == 0:
-            return f"Das ist heute ({fmt(heute)})."
-        return (f"Heute ist {fmt(heute)}. {ziel.strip() or 'Das Datum'} ist am {fmt(datum)} – "
-                + (f"noch {diff} Tage." if diff > 0 else f"vor {-diff} Tagen."))
+            return f"Das ist heute ({fmt(heute)}, {kw})."
+        w, r = divmod(abs(diff), 7)
+        wochen = ""
+        if abs(diff) >= 14:
+            wochen = (f" – genau {w} Wochen" if not r else
+                      f" – das sind {w} Wochen und {r} Tag{'e' if r > 1 else ''} (rund "
+                      f"{str(round(abs(diff) / 7, 1)).replace('.', ',')} Wochen)")
+        return (f"Heute ist {fmt(heute)}. {ziel.strip() or 'Das Datum'} ist am {fmt(datum)} ({kw}) – "
+                + (f"noch {diff} Tage{wochen}." if diff > 0 else f"vor {-diff} Tagen{wochen}."))
 
     ZONEN = {"new york": "America/New_York", "usa": "America/New_York", "washington": "America/New_York",
              "miami": "America/New_York", "chicago": "America/Chicago", "los angeles": "America/Los_Angeles",
@@ -2043,6 +2162,21 @@ class Tools:
         _press(VK[m[aktion]])
         return f"Medienbefehl {aktion} gesendet."
 
+    @staticmethod
+    def _nvidia_smi():
+        """Name und Temperatur der NVIDIA-Grafikkarte (oder (None, None))."""
+        try:
+            import shutil
+            if not shutil.which("nvidia-smi"):
+                return None, None
+            out = subprocess.run(["nvidia-smi", "--query-gpu=name,temperature.gpu", "--format=csv,noheader,nounits"],
+                                 capture_output=True, text=True, timeout=4,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+            name, temp = [x.strip() for x in out.splitlines()[0].split(",", 1)]
+            return name or None, round(float(temp))
+        except Exception:  # noqa: BLE001
+            return None, None
+
     def systeminfo(self):
         vm = psutil.virtual_memory()
         disk = psutil.disk_usage("C:\\" if IS_WIN else "/")
@@ -2058,6 +2192,13 @@ class Tools:
             if w.get("vram_total"):
                 txt += f", Grafikspeicher {w['vram_used'] / 1024**3:.1f} von {w['vram_total'] / 1024**3:.1f} GB belegt"
             txt += "."
+        name, temp = self._nvidia_smi()
+        if name and not w:
+            txt += f" Grafikkarte {name}."
+        if temp is not None:
+            txt += f" Temperatur der Grafikkarte {temp} Grad."
+        if IS_WIN:
+            txt += " Die CPU-Temperatur kann Nova unter Windows nicht auslesen."
         bat = psutil.sensors_battery() if hasattr(psutil, "sensors_battery") else None
         if bat:
             txt += f" Akku {round(bat.percent)} Prozent."

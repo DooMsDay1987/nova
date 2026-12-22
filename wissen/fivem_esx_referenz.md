@@ -268,6 +268,9 @@ GetEntityHeading(entity) / SetEntityHeading(entity, heading)
 GetVehiclePedIsIn(ped, false)                    -- 0 wenn kein Fahrzeug
 IsPedInAnyVehicle(ped, false)
 GetEntityHealth(ped) / SetEntityHealth(ped, 200)
+SetEntityHealth(ped, GetEntityMaxHealth(ped))     -- heilen (volles Leben)
+SetEntityInvincible(ped, true)                   -- unverwundbar / Godmode (false = wieder verwundbar)
+SetPlayerInvincible(PlayerId(), true)            -- Spieler unverwundbar (Player-ID statt Ped)
 SetPedArmour(ped, 100) / GetPedArmour(ped)
 DeleteEntity(entity) / DoesEntityExist(entity)
 IsControlJustReleased(0, 38)                     -- 38 = E, 47 = G, 74 = H, 246 = Y/Z

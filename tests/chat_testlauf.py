@@ -33,6 +33,7 @@ from library import Library             # noqa: E402
 from lernen import Gelernt              # noqa: E402
 from recherche import Gedaechtnis, Recherche  # noqa: E402
 from serverwissen import ServerHandbuch  # noqa: E402
+from szenen import Szenen               # noqa: E402
 from tools import Tools                 # noqa: E402
 from waechter import Waechter           # noqa: E402
 
@@ -45,7 +46,9 @@ except ImportError:
 GESPERRT = {"geraet_schalten", "klima_steuern", "programm_oeffnen", "programm_schliessen", "webseite_oeffnen",
             "websuche", "youtube_suche", "ordner_oeffnen", "lautstaerke", "medien", "pc_sperren", "pc_herunterfahren",
             "herunterfahren_abbrechen", "timer", "notiz_speichern", "bild_erstellen", "fivem_script_erstellen",
-            "ui_entwerfen", "ui_aendern", "ui_rueckgaengig", "anrede_aendern", "ui_zeigen"}
+            "ui_entwerfen", "ui_aendern", "ui_rueckgaengig", "anrede_aendern", "ui_zeigen",
+            "szene_starten", "szene_anlegen", "zeitplan_anlegen",
+            "bildschirm_klicken", "bildschirm_tippen", "taste_druecken", "bildschirm_scrollen"}
 
 # (Nr, Thema, Nachrichten – mehrere = Gespräch mit Anschlussfragen, Erwartung für die Auswertung)
 FRAGEN = [
@@ -127,6 +130,10 @@ async def main():
         sys.path.insert(0, str(BASE / "tests"))
         from fragen5 import FRAGEN5
         fragen = FRAGEN5
+    if "--s6" in sys.argv:       # sechster Fragensatz: 200 Fragen aus allen Bereichen
+        sys.path.insert(0, str(BASE / "tests"))
+        from fragen6 import FRAGEN6
+        fragen = FRAGEN6
     live = "--live" in sys.argv  # in der laufenden Nova, sichtbar im Chat „Testlauf …“
     aus = BASE / "tests" / "ergebnisse" / lauf
     aus.mkdir(parents=True, exist_ok=True)
@@ -144,19 +151,36 @@ async def main():
     rech.gedaechtnis = Gedaechtnis(Path(tempfile.mkdtemp(prefix="nova_test_wissen_")))   # Novas Gedächtnis bleibt sauber
     tools.recherche = rech
     tools.energie, tools.daikin, tools.anker = Energie(BASE, cfg), Daikin(BASE, log), Anker(BASE, log)
+
+    async def _kein_token(daten):
+        # Daikin tauscht beim Erneuern das Token aus – die Testkopie würde dem echten Nova sonst die Anmeldung wegnehmen
+        from daikin import DaikinFehler
+        raise DaikinFehler("Im Testlauf wird die Daikin-Anmeldung nicht erneuert.")
+    tools.daikin._token = _kein_token
     tools.handbuch = ServerHandbuch(BASE, lambda: (cfg.get("coding") or {}).get("resources_dir"), log)
     tools.waechter = Waechter(BASE, cfg, log)
     tools.dateien = Dateien(BASE, cfg, log)
+    loc = cfg.get("location") or {}
+    tools.szenen = Szenen(BASE, home, log, ort=lambda: (loc.get("lat"), loc.get("lon")))
     tools.wiki_an = bool((cfg.get("wissen") or {}).get("wikipedia", True))
     tools.disabled = set(Library(BASE, log).state["aus"])
     claude_fragen = []
     if ClaudeHilfe:
         tools.claude = ClaudeHilfe(cfg, BASE, log)
+        from gemini_hilfe import GeminiHilfe
+        from groq_hilfe import GroqHilfe
+        tools.gemini, tools.groq = GeminiHilfe(cfg, BASE, log), GroqHilfe(cfg, BASE, log)
+        coder.claude, coder.gemini, coder.groq = tools.claude, tools.gemini, tools.groq
 
-        async def freigabe(bereich, text, anbieter=None):    # im Test: wie „ohne Nachfrage“, aber mitschreiben
-            claude_fragen.append(text)
-            return True
-        tools.freigabe = freigabe
+        async def freigabe(bereich, text, anbieter=None):
+            # Testlauf: nur die kostenlosen Helfer (Gemini, Groq), nie das bezahlte Claude
+            for frei in ("Gemini", "Groq"):
+                if frei in list(anbieter or []):
+                    claude_fragen.append(frei)
+                    return frei
+            claude_fragen.append("abgelehnt: " + str(bereich))
+            return False
+        tools.freigabe = coder.freigabe = freigabe
     gesperrt_aufrufe = []
     orig_call = tools.call
 

@@ -2,6 +2,25 @@
 
 Neueste Version oben. Nova holt sich Updates selbst – beim Start oder spätestens nach 12 Stunden.
 
+## 1.0.13 – 22.12.2026
+
+### Smart Home
+- **„Alle Lichter aus“ schaltet nur noch Lichter** – vorher konnten auch Grow-Lampen, Steckdosen und Messgeräte mit ausgehen. „Wohnzimmerlicht“ in einem Wort wird jetzt auch erkannt.
+- **„Mach es im Schlafzimmer ein Grad wärmer“** stellt die Klimaanlage auf den aktuellen Sollwert plus ein Grad. „Wie warm ist es im Wohnzimmer?“ zeigt die Raumtemperatur statt des Wetters.
+- Ist die Daikin-Anmeldung abgelaufen, sagt Nova das klar und wo man sich neu anmeldet.
+- **„Was kostet bei uns eine Kilowattstunde?“** nennt deinen eingetragenen Tarif; Stromkosten-Rechnungen nutzen ihn auch.
+- **„Lohnt es sich gerade, die Waschmaschine anzumachen?“** schaut auf Solarleistung und Akku und gibt eine klare Empfehlung.
+
+### Antworten
+- **Aktuelles stimmt öfter:** Die Websuche findet bei Fragen wie „Wer hat die WM gewonnen?“ oder „Wie hoch ist der Leitzins?“ wieder passende Seiten. Findet sie nichts, rät Nova nicht mehr aus altem Wissen.
+- **Datum:** Wochen bis Ostern, Kalenderwoche eines Datums, Arbeitstage eines Monats und das Alter zu einem Geburtsdatum werden genau gerechnet.
+- **Brüche:** 3/8 + 5/12 ergibt jetzt korrekt 19/24. Kreditraten werden gerechnet statt nachgeschlagen.
+- **Sprache:** Pluralformen kommen aus dem Wiktionary („Kakteen“ statt „Kakten“), bei „Heißt es … oder …?“ gilt der Duden, Sprichwörter werden sinngemäß übersetzt.
+- Bei „Wer ist gerade Präsident …?“ sucht Nova gezielt nach dem aktuellen Stand statt nach alten Seiten.
+- „Notiere: …“ speichert die Notiz sofort; „Welche Grafikkarte habe ich?“ nennt Modell und Temperatur.
+- Bei Notfällen sagt Nova zuerst: sofort 112 anrufen. Grammatik- und Bilderfragen lösen keine Wetterabfrage mehr aus.
+- FiveM: Das Handbuch kennt jetzt auch QBCore und die Natives für Unverwundbarkeit.
+
 ## 1.0.12 – 22.12.2026
 - Versionsnummer ganz unten im Einstellungs-Menü (unter „System“) – ein Klick zeigt, was neu ist. Ein Punkt – auch am Zahnrad unten links – markiert Neuerungen, die du noch nicht angesehen hast.
 
