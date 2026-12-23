@@ -53,9 +53,9 @@ entwuerfe/
 verlauf/
 models/
 vendor/
-tests/ergebnisse/
 wissen/gelernt*
 wissen/cache/
 
-# Nur fuer den Entwickler: Versionen veroeffentlichen, install.exe bauen
+# Nur fuer den Entwickler: Versionen veroeffentlichen, install.exe bauen, Testprogramme
 dev/
+tests/

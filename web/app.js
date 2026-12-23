@@ -24,7 +24,7 @@
   let linkChat = new URLSearchParams(location.search).get("chat");
   let linkArtefakt = new URLSearchParams(location.search).get("artefakt");   // Link aus „Link kopieren“ der Artefakt-Ansicht
   let ws, state = "idle", anrede = "Sir", codeCount = 0, chatId = null;
-  let lib = { chats: [], entwuerfe: [], notizen: [] }, libTab = "neu", plug = null, plugTab = "alle", view = "chat";
+  let lib = { chats: [], entwuerfe: [], notizen: [] }, libTab = "neu", plug = null, plugTab = "module", view = "chat";
   const artZustand = { typ: "", zeit: "", sort: "geoeffnet", ansicht: "raster" };
   const ART_ZEITEN = [["", "Alle"], ["1", "Heute"], ["7", "Letzte 7 Tage"], ["30", "Letzte 30 Tage"]];   // Bibliothek › Artefakte: Zeitfilter
   const ART_TYPEN = { dokument: "Dokumente", folien: "Folien", tabelle: "Tabellen", design: "Designs", daten: "Daten", whiteboard: "Whiteboards", app: "Apps", fivem: "FiveM-Scripts" };
@@ -4388,8 +4388,7 @@
 
   function renderPlugins() {
     const eigen = plugTab === "stimme" || plugTab === "bilder";
-    $("modSec").hidden = plugTab === "skills" || eigen;
-    $("skillSec").hidden = plugTab === "module" || eigen;
+    $("modSec").hidden = eigen;
     $("stimmeSec").hidden = plugTab !== "stimme";
     $("bilderSec").hidden = plugTab !== "bilder";
     $("plugSearch").closest("label").hidden = eigen;
@@ -4401,11 +4400,6 @@
       const badge = m.zustand === "fehler" ? "err" : m.zustand === "ok" ? "ok" : "";
       ml.appendChild(row(m.icon, m.name, m.beschreibung, `Modul · lokal${m.aktiv ? "" : " · ausgeschaltet"}`, m.aktiv,
         (a) => send({ type: "plugin_set", id: m.id, aktiv: a }), m.aktiv ? badge : ""));
-    });
-    const sl = $("skillList"); sl.innerHTML = "";
-    plug.skills.filter((s) => hit(s.name, s.titel, s.stichworte)).forEach((s) => {
-      sl.appendChild(row("skill", s.titel, "Stichworte: " + s.stichworte, `Skill · wissen/muster/${s.name}.md`, s.aktiv,
-        (a) => send({ type: "skill_set", name: s.name, aktiv: a })));
     });
   }
 
@@ -4876,7 +4870,7 @@
     haupt.focus();
   }
   $("ipSuche").addEventListener("input", renderIPlug);
-  $("ipAlle").addEventListener("click", () => { showView("plugins"); const tb = document.querySelector('#plugTabs [data-tab="alle"]'); if (tb) tb.click(); });
+  $("ipAlle").addEventListener("click", () => { showView("plugins"); const tb = document.querySelector('#plugTabs [data-tab="module"]'); if (tb) tb.click(); });
   $("ipFilter").addEventListener("click", (e) => {
     e.stopPropagation();
     vsDropdown($("ipFilter"), (m) => {
@@ -4886,7 +4880,6 @@
   $("ipNeu").addEventListener("click", (e) => {
     e.stopPropagation();
     vsDropdown($("ipNeu"), (m) => {
-      eintrag(m, "Eigenen Skill erstellen", "", () => { menuZu(false); send({ type: "open_muster" }); });
       eintrag(m, "Nova-Plugins verwalten", "", () => { menuZu(false); showView("plugins"); });
     });
   });
@@ -5233,7 +5226,6 @@
   $("allOff").addEventListener("click", () => send({ type: "home_alle", art: "licht", an: false }));
   $("homeNames").addEventListener("click", () => { $("homeNames").disabled = true; send({ type: "home_namen" }); });
   $("homeRefresh").addEventListener("click", () => send({ type: "home" }));
-  $("addSkill").addEventListener("click", () => send({ type: "open_muster" }));
 
   const panel = $("panel");
   const togglePanel = (open) => { panel.hidden = !open; $("statusBtn").setAttribute("aria-expanded", String(open)); };

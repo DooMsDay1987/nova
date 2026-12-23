@@ -309,6 +309,8 @@ def ui_test_starten(lauf: str, faelle: str = "") -> str:
     Ergebnis später mit ui_test_ergebnis(lauf) abholen. Legt Test-Entwürfe 'uitest_*' an."""
     if not _NAME.match(lauf):
         return "Ungültiger Laufname."
+    if not (BASE / "tests" / "ui_testlauf.py").exists():
+        return "Das Testprogramm (tests/ui_testlauf.py) ist hier nicht dabei – es liegt nur beim Entwickler."
     nr = [n for n in faelle.split() if n.isdigit()]
     log = BASE / "tests" / "ergebnisse" / f"{lauf}.log"
     log.parent.mkdir(parents=True, exist_ok=True)

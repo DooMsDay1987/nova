@@ -260,7 +260,6 @@ body[data-state="listening"] #micBtn { border-color: var(--accent); color: var(-
 .card .del.sure { color: #fff; background: var(--err); border-color: var(--err); }
 .leer { margin-top: 40px; color: var(--muted); text-align: center; }
 
-.add { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--ink); color: var(--bg); font-weight: 500; }
 .pbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 22px; }
 .seg { display: flex; padding: 3px; border-radius: 10px; background: var(--side); border: 1px solid var(--line); }
 .seg button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: none; font-size: 14px; color: var(--ink2); }

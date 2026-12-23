@@ -225,9 +225,7 @@ du per Klick und kannst ihn direkt weiterführen; Nova erinnert sich an den Verl
 (zweimal auf „Löschen“ klicken).
 
 **Plugins**: Jede Fähigkeit lässt sich ein- und ausschalten – PC-Steuerung, Smart Home, FiveM-Coding, Wetter,
-Timer & Notizen, Wake Word. Unter **Skills** stehen deine FiveM-Muster; ausgeschaltete Muster nutzt Nova beim
-Coden nicht. „Eigenes Muster hinzufügen“ öffnet den Ordner `wissen/muster`. Die Auswahl wird in `plugins.json`
-gespeichert.
+Timer & Notizen, Wake Word. Die Auswahl wird in `plugins.json` gespeichert.
 
 ## Einstellungen (`config.json`)
 

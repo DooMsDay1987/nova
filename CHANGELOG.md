@@ -2,6 +2,9 @@
 
 Neueste Version oben. Nova holt sich Updates selbst – beim Start oder spätestens nach 12 Stunden.
 
+## 1.0.16 – 23.12.2026
+- **Bereich „Skills“ entfernt:** Unter Plugins gibt es jetzt nur noch Module, Stimme und Bilder. Beim Schreiben von FiveM-Scripts nutzt Nova seine Vorlagen weiterhin im Hintergrund.
+
 ## 1.0.15 – 22.12.2026
 - **Energiebericht als PDF:** Unter Smart Home › Historie gibt es den Knopf „Energiebericht“. Er wertet einen Monat ausführlich aus: Kosten, Vergleich mit Vormonat und Vorjahr, Tagesverlauf, Geräte, Solarstrom, Auffälligkeiten und Spartipps.
 - **Jeden Monat von selbst:** Nova fertigt den Bericht am Monatsanfang an, legt ihn dort ab und gibt Bescheid. War der PC aus, holt Nova das beim nächsten Start nach. Der Schalter dafür steht direkt beim Bericht.

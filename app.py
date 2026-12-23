@@ -189,7 +189,6 @@ class Jarvis:
         self.tools.bilder = self.bilder
         self._bilder = []
         self.tools.disabled = set(self.lib.state["aus"])
-        self.coder.knowledge.disabled = set(self.lib.state["muster_aus"])
         self.brain = Brain(cfg, self.tools, self.log_threadsafe)
         # Lernen: Server-Handbuch (eigene Resourcen), Korrekturen aus Daumen runter, Hinweise von selbst
         self.handbuch = ServerHandbuch(BASE, lambda: (self.cfg.get("coding") or {}).get("resources_dir"),
@@ -1660,17 +1659,6 @@ class Jarvis:
             self._thread(self.broadcast({"type": "voice", "on": aktiv}))
         self.log_threadsafe(f"Plugin {pid} {'eingeschaltet' if aktiv else 'ausgeschaltet'}")
 
-    def set_skill(self, name, aktiv):
-        self.lib.set_skill(name, aktiv)
-        self.coder.knowledge.disabled = set(self.lib.state["muster_aus"])
-
-    def open_muster(self):
-        import os
-        d = BASE / "wissen" / "muster"
-        d.mkdir(parents=True, exist_ok=True)
-        if sys.platform == "win32":
-            os.startfile(str(d))
-
     def snapshot(self):
         return {"type": "snapshot", "state": self.state, "status": self.status, "stats": self.stats,
                 "weather": self.weather, "chat": list(self.chat), "logs": list(self.logs),
@@ -2481,10 +2469,10 @@ async def ws_endpoint(ws: WebSocket):
                 if d:
                     await ws.send_json(d)
             elif kind == "plugins":
-                await ws.send_json(jarvis.lib.plugins_info(jarvis.status, jarvis.coder))
+                await ws.send_json(jarvis.lib.plugins_info(jarvis.status))
             elif kind == "plugin_set":
                 jarvis.set_plugin(msg.get("id", ""), bool(msg.get("aktiv")))
-                await ws.send_json(jarvis.lib.plugins_info(jarvis.status, jarvis.coder))
+                await ws.send_json(jarvis.lib.plugins_info(jarvis.status))
             elif kind == "ui_set":
                 breite = msg.get("seitenbreite")
                 if isinstance(breite, (int, float)) and 180 <= breite <= 520:
@@ -2494,9 +2482,6 @@ async def ws_endpoint(ws: WebSocket):
                 if isinstance(vb, (int, float)) and 320 <= vb <= 3000:
                     jarvis.lib.state.setdefault("ui", {})["vorschaubreite"] = int(vb)
                     jarvis.lib.save_plugins()
-            elif kind == "skill_set":
-                jarvis.set_skill(msg.get("name", ""), bool(msg.get("aktiv")))
-                await ws.send_json(jarvis.lib.plugins_info(jarvis.status, jarvis.coder))
             elif kind == "home":
                 if not jarvis.lib.plugin_on("haus"):
                     await ws.send_json({"type": "home", "aus": True, "geraete": []})
@@ -2690,8 +2675,6 @@ async def ws_endpoint(ws: WebSocket):
                     await asyncio.gather(*(home_setze(jarvis.home, i, an=bool(msg.get("an"))) for i in ziel))
                     await jarvis.log(f"Smart Home: {len(ziel)} Geräte {'an' if msg.get('an') else 'aus'}")
                     await ws.send_json({"type": "home", "aus": False, "geraete": await home_liste(jarvis.home)})
-            elif kind == "open_muster":
-                jarvis.open_muster()
             elif kind == "reset":
                 jarvis.new_chat()
                 await jarvis.log("Neuer Chat gestartet")

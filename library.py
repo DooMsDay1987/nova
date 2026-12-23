@@ -12,7 +12,7 @@ PLUGINS = [
     {"id": "haus", "name": "Smart Home", "icon": "haus", "status": "haus",
      "beschreibung": "Shelly-, Tasmota-, Tapo- und Tuya-Geräte im Heimnetz schalten und den Verbrauch abfragen."},
     {"id": "coding", "name": "FiveM-Coding", "icon": "code", "status": "code",
-     "beschreibung": "Schreibt und prüft FiveM-Resources mit dem lokalen Coding-Modell und deinen Mustern."},
+     "beschreibung": "Schreibt und prüft FiveM-Resources mit dem lokalen Coding-Modell, im Stil deiner eigenen Scripts."},
     {"id": "internet", "name": "Internet-Recherche", "icon": "suche",
      "beschreibung": "Sucht im Netz, liest Seiten, antwortet mit Quellen und merkt sich das Wichtigste (Bibliothek › Gelernt)."},
     {"id": "bilder", "name": "Bilder malen", "icon": "bild",
@@ -42,12 +42,13 @@ class Library:
         self.dir = base / "verlauf"
         self.dir.mkdir(exist_ok=True)
         self.pfile = base / "plugins.json"
-        self.state = {"aus": [], "muster_aus": []}
+        self.state = {"aus": []}
         if self.pfile.exists():
             try:
                 self.state.update(json.loads(self.pfile.read_text(encoding="utf-8")))
             except Exception as e:  # noqa: BLE001
                 log(f"plugins.json fehlerhaft: {e}")
+        self.state.pop("muster_aus", None)    # bis 1.0.15: einzelne Vorlagen ausschaltbar
 
     # ------------------------------------------------------------ Plugins
     def save_plugins(self):
@@ -64,24 +65,12 @@ class Library:
         self.state["aus"] = sorted(aus)
         self.save_plugins()
 
-    def set_skill(self, name, aktiv):
-        aus = set(self.state["muster_aus"])
-        aus.discard(name) if aktiv else aus.add(name)
-        self.state["muster_aus"] = sorted(aus)
-        self.save_plugins()
-
-    def plugins_info(self, status, coder):
+    def plugins_info(self, status):
         module = []
         for p in PLUGINS:
             st = status.get(p.get("status", ""), "ok") if p.get("status") else "ok"
             module.append({**p, "aktiv": self.plugin_on(p["id"]), "zustand": st})
-        skills = []
-        for pat in coder.knowledge.patterns:
-            titel = next((ln[3:].strip() for ln in pat["text"].splitlines() if ln.startswith("## ")), pat["name"])
-            skills.append({"name": pat["name"], "titel": titel.replace("MUSTER:", "").strip(),
-                           "stichworte": ", ".join(sorted(pat["kw"])[:8]),
-                           "aktiv": pat["name"] not in self.state["muster_aus"]})
-        return {"type": "plugins", "module": module, "skills": skills}
+        return {"type": "plugins", "module": module}
 
     # ------------------------------------------------------------ Chats
     @staticmethod

@@ -171,7 +171,6 @@ class Knowledge:
         self.sections = []
         self.always = ""
         self.patterns = []
-        self.disabled = set()   # ausgeschaltete Muster (Plugins-Seite → Skills)
         self.gelernt = []       # aus wissen/gelernt (Internet-Recherche)
         if folder.exists():
             for md in sorted((folder / "muster").glob("*.md")) if (folder / "muster").exists() else []:
@@ -203,7 +202,7 @@ class Knowledge:
 
     def pick_patterns(self, query, budget=9000):
         """Wählt das passendste Muster (bei ähnlich guter Passung zwei)."""
-        pats = [p for p in self.patterns if p["name"] not in self.disabled]
+        pats = self.patterns
         if not pats:
             return []
         q = words(query)
